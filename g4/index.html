@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>벤치에서 발롱까지</title>
+<style>
+:root{--bg:#101820;--panel:#1b2a36;--panel2:#243746;--green:#65d98b;--gold:#ffd166;--muted:#a9bac7;--white:#f4f7fa;--red:#ff7777}
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(150deg,#101820,#172c35);color:var(--white);font-family:Arial,"Malgun Gothic",sans-serif;min-height:100vh}
+button,input{font:inherit}
+button{border:0;border-radius:12px;padding:13px 15px;background:var(--green);color:#102019;font-weight:800;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+.wrap{width:min(920px,100%);margin:auto;padding:18px}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}
+h1{font-size:clamp(23px,5vw,34px);margin:8px 0}
+h2{margin:0 0 12px;font-size:21px}
+h3{margin:8px 0}
+.small{color:var(--muted);font-size:13px}
+.panel{background:rgba(27,42,54,.96);border:1px solid #35505e;border-radius:18px;padding:17px;margin:12px 0;box-shadow:0 10px 30px #0002}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.stat{background:var(--panel2);padding:10px;border-radius:12px;text-align:center}
+.stat b{display:block;font-size:20px;color:var(--green);margin-top:5px}
+.bar{height:8px;background:#344854;border-radius:10px;overflow:hidden;margin-top:6px}
+.bar span{display:block;height:100%;background:var(--green)}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+.choice{background:#29404e;color:var(--white);text-align:left;border:1px solid #45606d}
+.choice:hover{background:#355565}
+.choice small{display:block;color:#c2d2dc;font-weight:400;margin-top:5px}
+.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.row>*{flex:1}
+.hidden{display:none!important}
+#message{min-height:24px;color:var(--gold);margin-top:10px}
+input{width:100%;padding:13px;border:1px solid #607783;border-radius:10px;background:#10202a;color:white;margin:8px 0}
+#rankList{padding-left:0;list-style:none;margin:10px 0}
+#rankList li{padding:9px 10px;background:#243946;border-radius:9px;margin:6px 0;display:flex;justify-content:space-between;gap:10px}
+.rankName{overflow-wrap:anywhere}
+footer{text-align:center;color:#8297a5;font-size:12px;padding:18px}
+@media(max-width:560px){.stats{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.wrap{padding:12px}.panel{padding:14px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div><div class="small">나만의 축구 선수 커리어</div><h1>⚽ 벤치에서 발롱까지</h1></div>
+  <div class="small" id="seasonLabel">고등학교 2학년</div>
+</header>
+
+<section id="startScreen" class="panel">
+  <h2>전설적인 축구 선수의 커리어를 시작하자!</h2>
+  <p>고등학교 2학년부터 시작해 실력을 키우고, 프로 무대와 발롱도르에 도전해 봐.</p>
+  <label class="small" for="playerName">선수 이름</label>
+  <input id="playerName" maxlength="8" placeholder="선수 이름을 입력해 줘">
+  <button id="startBtn">커리어 시작하기</button>
+  <div class="small" style="margin-top:12px">목표: 실력을 키워 세계 최고의 선수가 되기!</div>
+</section>
+
+<main id="gameScreen" class="hidden">
+  <section class="panel">
+    <div class="row">
+      <div><h2 id="clubName">고등학교 축구부</h2><div class="small" id="playerInfo">나이 16세 · 고등학교 2학년 · 포지션 FW</div></div>
+      <div style="text-align:right"><div class="small">종합 능력치</div><h2 id="ovr">50 OVR</h2></div>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="row" style="margin-top:10px">
+      <div class="stat"><span class="small">보유 자산</span><b id="money">0만원</b></div>
+      <div class="stat"><span class="small">명성</span><b id="fame">0</b></div>
+      <div class="stat"><span class="small">골</span><b id="goals">0</b></div>
+      <div class="stat"><span class="small">우승</span><b id="cups">0</b></div>
+    </div>
+  </section>
+
+  <section class="panel" id="eventPanel">
+    <div class="small" id="eventTag">CAREER EVENT</div>
+    <h2 id="eventTitle">오늘의 선택</h2>
+    <p id="eventText">어떤 선택을 할까?</p>
+    <div class="grid" id="choices"></div>
+    <div id="message"></div>
+  </section>
+
+  <section class="panel" id="shopPanel">
+    <div class="small">PLAYER DEVELOPMENT</div>
+    <h2>🛒 능력치 강화 상점</h2>
+    <p class="small">번 돈을 사용해 원하는 능력치를 올릴 수 있어. 능력치가 99라면 더 이상 강화할 수 없어.</p>
+    <div id="shopItems"></div>
+    <div id="shopMessage" class="small" style="margin-top:10px;min-height:20px">원하는 능력치와 강화 정도를 선택해 봐!</div>
+  </section>
+
+</main>
+
+<section id="gameOverScreen" class="hidden">
+  <div class="panel">
+    <h2>🏁 커리어 종료!</h2>
+    <p id="careerSummary"></p>
+    <h2>🌍 실시간 TOP 3 랭킹</h2>
+    <p class="small">전 세계 친구들과 번돈 기록을 비교해 보자.</p>
+    <ol id="rankList"><li>랭킹을 불러오는 중...</li></ol>
+    <label class="small" for="nickname">랭킹에 표시할 닉네임 (한글/영어/숫자 2~6글자)</label>
+    <input id="nickname" maxlength="6" placeholder="예: 축구왕7">
+    <button id="saveRankBtn">기록 등록하기</button>
+    <div id="rankMessage" class="small" style="margin-top:10px"></div>
+    <button id="restartBtn" style="margin-top:15px;background:#ffd166">새 커리어 시작</button>
+  </div>
+</section>
+<footer>기록은 공용 랭킹 방에 저장됩니다. 네트워크 연결이 필요합니다.</footer>
+</div>
+
+<script>
+// ======================================================
+// 1. 실시간 랭킹 설정
+// 이 문자열은 모든 기기에서 똑같이 사용해야 같은 랭킹을 봅니다.
+// 다른 게임과 랭킹을 분리하고 싶다면 이 ID를 다른 고정 문자열로 바꾸세요.
+// ======================================================
+const GAME_ROOM_ID = "football_career_top3_k8m3p2";
+const RANKING_URL = `https://top3-278a0-default-rtdb.firebaseio.com/${GAME_ROOM_ID}/top3.json`;
+// 기존 랭킹은 아래 초기화 표시가 없을 때 딱 한 번만 삭제합니다.
+const RESET_MARKER_URL = `https://top3-278a0-default-rtdb.firebaseio.com/${GAME_ROOM_ID}/ranking_reset_v1.json`;
+
+const $ = (id) => document.getElementById(id);
+const statNames = {tech:"기술",speed:"속도",shoot:"슈팅",stamina:"체력",pass:"패스",mental:"멘탈"};
+let player = null;
+let busySaving = false;
+let rankingInitPromise = null;
+
+function newPlayer(name){
+  return {name,age:16,club:"고등학교 축구부",schoolYear:2,position:"FW",pro:false,turn:0,
+    stats:{tech:42,speed:42,shoot:42,stamina:42,pass:42,mental:42},
+    money:0,salary:0,fame:0,goals:0,cups:0,caps:0,rankSubmitted:false};
+}
+function overall(){
+  const values = Object.values(player.stats);
+  return Math.round(values.reduce((a,b)=>a+b,0)/values.length);
+}
+function clampStats(){
+  Object.keys(player.stats).forEach(k=>player.stats[k]=Math.max(1,Math.min(99,player.stats[k])));
+}
+function render(){
+  $("clubName").textContent=player.club;
+  $("playerInfo").textContent=`${player.name} · ${player.age}세 · ${player.pro?"프로":`고등학교 ${player.schoolYear}학년`} · ${player.position}`;
+  $("ovr").textContent=overall()+" OVR";
+  $("money").textContent=player.money.toLocaleString("ko-KR")+"만원";
+  $("fame").textContent=player.fame;
+  $("goals").textContent=player.goals;
+  $("cups").textContent=player.cups;
+  $("seasonLabel").textContent=player.pro?"프로 커리어":`고등학교 ${player.schoolYear}학년`;
+  $("stats").innerHTML="";
+  for(const [key,label] of Object.entries(statNames)){
+    const value=player.stats[key];
+    const box=document.createElement("div");box.className="stat";
+    const title=document.createElement("span");title.className="small";title.textContent=label;
+    const number=document.createElement("b");number.textContent=value;
+    const bar=document.createElement("div");bar.className="bar";
+    const fill=document.createElement("span");fill.style.width=value+"%";bar.append(fill);
+    box.append(title,number,bar);$("stats").append(box);
+  }
+  renderShop();
+}
+
+// ======================================================
+// 능력치 강화 상점
+// ======================================================
+const shopPackages = [
+  {gain:3,cost:300,label:"+3"},
+  {gain:6,cost:700,label:"+6"},
+  {gain:10,cost:1400,label:"+10"}
+];
+
+function renderShop(){
+  if(!player || !$("shopItems")) return;
+  const container=$("shopItems");
+  container.innerHTML="";
+
+  for(const [key,label] of Object.entries(statNames)){
+    const row=document.createElement("div");
+    row.className="row";
+    row.style.margin="9px 0";
+    row.style.padding="9px";
+    row.style.background="#243746";
+    row.style.borderRadius="10px";
+
+    const name=document.createElement("strong");
+    name.textContent=`${label} (${player.stats[key]}/99)`;
+    name.style.flex="1 1 100px";
+    row.append(name);
+
+    for(const pack of shopPackages){
+      const button=document.createElement("button");
+      button.textContent=`${pack.label} · ${pack.cost.toLocaleString("ko-KR")}만원`;
+      button.style.padding="9px 8px";
+      button.style.fontSize="12px";
+      const actualGain=Math.min(pack.gain,99-player.stats[key]);
+      button.disabled=player.money<pack.cost || actualGain<=0;
+      button.addEventListener("click",()=>buyUpgrade(key,pack));
+      row.append(button);
+    }
+    container.append(row);
+  }
+}
+
+function buyUpgrade(statKey,pack){
+  if(!player) return;
+  const current=player.stats[statKey];
+  const actualGain=Math.min(pack.gain,99-current);
+  if(actualGain<=0){
+    $("shopMessage").textContent="이 능력치는 이미 최대치야!";
+    return;
+  }
+  if(player.money<pack.cost){
+    $("shopMessage").textContent="돈이 부족해. 경기를 뛰거나 계약으로 돈을 모아 봐!";
+    return;
+  }
+  player.money-=pack.cost;
+  player.stats[statKey]+=actualGain;
+  clampStats();
+  render();
+  $("shopMessage").textContent=`${statNames[statKey]} 능력치가 ${actualGain} 상승했어! ${pack.cost.toLocaleString("ko-KR")}만원을 사용했어.`;
+}
+
+function showEvent(title,text,choices,tag="CAREER EVENT"){
+  $("eventPanel").classList.remove("hidden");
+  $("eventTag").textContent=tag;$("eventTitle").textContent=title;$("eventText").textContent=text;
+  $("choices").innerHTML="";$("message").textContent="";
+  choices.forEach(choice=>{
+    const button=document.createElement("button");button.className="choice";
+    const strong=document.createElement("strong");strong.textContent=choice.title;
+    const small=document.createElement("small");small.textContent=choice.desc||"";
+    button.append(strong,small);button.addEventListener("click",()=>choice.action());
+    $("choices").append(button);
+  });
+}
+function advanceTurn(){
+  player.turn++;
+  if(player.turn%4===0){
+    player.age++;
+    if(!player.pro && player.age===17) player.schoolYear=3;
+    if(player.age>=18&&!player.pro){
+      player.pro=true;player.club="FC 서울";player.salary=1200;
+      player.money+=player.salary;
+      showEvent("프로 데뷔 계약!","드디어 프로 선수가 됐다! 첫 계약을 맺고 새로운 도전을 시작한다.",[
+        {title:"계약을 수락한다",desc:"FC 서울에서 프로 생활 시작",action:()=>nextEvent()}
+      ],"PRO DEBUT");
+      render();return;
+    }
+  }
+  if(player.age>=36){endCareer();return;}
+  nextEvent();
+}
+function applyChoice(message,changes={}){
+  Object.entries(changes).forEach(([key,value])=>{
+    if(key in player.stats)player.stats[key]+=value;
+    else if(key in player)player[key]+=value;
+  });
+  clampStats();render();
+  $("message").textContent=message;
+  setTimeout(()=>{if(!$("gameScreen").classList.contains("hidden"))advanceTurn();},650);
+}
+function nextEvent(){
+  if(player.age>=36){endCareer();return;}
+  if(!player.pro){
+    const events=[
+      ()=>showEvent("개인 훈련", "오늘 집중할 능력치를 선택해 훈련하자. 훈련은 선택만으로 진행돼.",[
+        {title:"⚽ 슈팅 집중",desc:"슈팅 +9 · 멘탈 +3",action:()=>applyChoice("슈팅 훈련을 마쳤다! 슈팅 능력이 크게 성장했다.",{shoot:9,mental:3})},
+        {title:"🏃 스피드·드리블 집중",desc:"속도 +8 · 기술 +5",action:()=>applyChoice("스피드와 드리블 훈련을 마쳤다!",{speed:8,tech:5})},
+        {title:"🎯 패스·기술 집중",desc:"패스 +8 · 기술 +5",action:()=>applyChoice("패스와 기술 훈련을 마쳤다!",{pass:8,tech:5})},
+        {title:"💪 체력·멘탈 집중",desc:"체력 +8 · 멘탈 +5",action:()=>applyChoice("체력과 멘탈을 단련했다!",{stamina:8,mental:5})}
+      ],"INDIVIDUAL TRAINING"),
+      ()=>showEvent("고등학교 대회가 열렸다!","대회에 참가해 경험을 쌓을까?",[
+        {title:"대회에 참가한다",desc:"경기 경험과 명성을 얻는다",action:()=>applyChoice("좋은 경험을 쌓았다!",{fame:5,goals:2,tech:5,mental:4})},
+        {title:"훈련에 집중한다",desc:"기초 능력치를 높인다",action:()=>applyChoice("기본기를 다졌다.",{stamina:6,pass:5})}
+      ]),
+      ()=>showEvent("스카우터의 방문","경기를 지켜본 스카우터가 관심을 보인다.",[
+        {title:"개인 훈련을 더 한다",desc:"실력으로 가능성을 증명한다",action:()=>applyChoice("실력이 크게 성장했다.",{tech:6,shoot:5})},
+        {title:"팀워크를 다진다",desc:"동료들과 호흡을 맞춘다",action:()=>applyChoice("팀워크가 좋아졌다.",{pass:6,mental:5})}
+      ]),
+
+    ];
+    // 포지션 변경은 3.5% 확률로만 발생한다.
+    if(Math.random()<0.035){
+      showEvent("포지션 변경 제안", "코치가 새로운 포지션을 제안했다. 지금 포지션을 유지해도 좋아.",[
+        {title:`${player.position} 유지`,desc:"현재 포지션에서 계속 성장한다",action:()=>applyChoice("현재 포지션을 유지했다.",{mental:2,tech:1})},
+        {title:"MF로 변경",desc:"패스와 경기 조율에 집중한다",action:()=>{player.position="MF";applyChoice("미드필더로 포지션을 변경했다.",{pass:3,mental:2})}},
+        {title:"DF로 변경",desc:"수비와 체력을 키운다",action:()=>{player.position="DF";applyChoice("수비수로 포지션을 변경했다.",{stamina:3,speed:2})}},
+        {title:"FW로 변경",desc:"공격과 득점에 집중한다",action:()=>{player.position="FW";applyChoice("공격수로 포지션을 변경했다.",{shoot:3,tech:2})}}
+      ],"POSITION OFFER");
+    } else {
+      events[Math.floor(Math.random()*events.length)]();
+    }
+  }else{
+    const events=[
+      ()=>showEvent("리그 경기!","오늘 경기에서 어떤 플레이를 보여 줄까?",[
+        {title:"공격적으로 플레이",desc:"골과 명성에 도전한다",action:()=>applyChoice("좋은 공격으로 팀 승리에 기여했다!",{goals:2,fame:5,shoot:5,money:300})},
+        {title:"팀을 위해 플레이",desc:"패스와 팀워크를 우선한다",action:()=>applyChoice("팀 플레이가 빛났다!",{pass:6,mental:4,fame:3,money:200})},
+        {title:"안정적으로 플레이",desc:"체력과 수비에 집중한다",action:()=>applyChoice("안정적인 경기 운영을 보여 줬다.",{stamina:5,mental:4,money:150})}
+      ],"PRO MATCH"),
+      ()=>transferEvent(),
+      ()=>showEvent("연봉 협상","구단이 새로운 계약 조건을 제시했다. 어떤 조건을 선택할까?",[
+        {title:"높은 연봉 요구",desc:"연봉 상승을 노린다",action:()=>{player.salary=Math.round(player.salary*1.3+300);applyChoice("연봉 협상에 성공했다!",{fame:2,money:player.salary})}},
+        {title:"팀 우승 보너스 요구",desc:"우승에 성공하면 큰 보너스",action:()=>applyChoice("우승 보너스 계약을 맺었다.",{cups:1,money:800,fame:3})},
+        {title:"현재 계약 유지",desc:"팀에서 꾸준히 활약한다",action:()=>applyChoice("구단과 좋은 관계를 유지했다.",{mental:2,money:player.salary})}
+      ],"CONTRACT"),
+      ()=>showEvent("국가대표 소집","국가대표팀에서 출전 요청이 왔다.",[
+        {title:"국가대표에 참가한다",desc:"국가대표 경험과 명성을 얻는다",action:()=>applyChoice("국가대표 경기에서 활약했다!",{caps:1,fame:8,goals:1,money:500})},
+        {title:"휴식을 선택한다",desc:"컨디션을 회복한다",action:()=>applyChoice("휴식으로 컨디션을 회복했다.",{stamina:6,mental:5})}
+      ]),
+      ()=>showEvent("광고 계약 제안","스포츠 브랜드가 광고 모델을 제안했다.",[
+        {title:"광고 계약 수락",desc:"수입과 명성을 얻는다",action:()=>applyChoice("광고 모델로 활동하게 됐다!",{money:1800,fame:5})},
+        {title:"훈련에 집중",desc:"능력치를 높인다",action:()=>applyChoice("훈련에 집중했다.",{tech:5,speed:5})}
+      ])
+    ];
+    events[Math.floor(Math.random()*events.length)]();
+  }
+  render();
+}
+function transferEvent(){
+  const ovr=overall();
+  let tier;
+  if(ovr>=90){
+    tier={label:"세계 최정상급",clubs:["레알 마드리드","맨체스터 시티","바이에른 뮌헨","파리 생제르맹","리버풀"],fee:12000,salary:6500,bonus:4500};
+  }else if(ovr>=82){
+    tier={label:"유럽 빅클럽",clubs:["아스널","첼시","토트넘","인터 밀란","AC 밀란","아틀레티코 마드리드","도르트문트"],fee:7500,salary:3800,bonus:2500};
+  }else if(ovr>=72){
+    tier={label:"유럽 상위권",clubs:["벤피카","아약스","나폴리","AS 로마","레버쿠젠","세비야","뉴캐슬"],fee:4200,salary:2200,bonus:1400};
+  }else if(ovr>=62){
+    tier={label:"아시아·유럽 중상위권",clubs:["전북 현대","울산 HD","셀틱","페예노르트","LAFC","알 나스르"],fee:2200,salary:1200,bonus:700};
+  }else if(ovr>=52){
+    tier={label:"국내외 프로 구단",clubs:["FC 서울","포항 스틸러스","수원 삼성","광주 FC","대전 하나","강원 FC"],fee:1000,salary:650,bonus:300};
+  }else{
+    tier={label:"성장 가능성을 보는 구단",clubs:["수원 FC","제주 SK","김천 상무","부산 아이파크","성남 FC","안양 FC"],fee:450,salary:300,bonus:120};
+  }
+  const shuffled=[...tier.clubs].filter(club=>club!==player.club).sort(()=>Math.random()-.5).slice(0,3);
+  const options=shuffled.map((club,i)=>{
+    const multiplier=[1.15,1,0.85][i];
+    const fee=Math.round(tier.fee*multiplier);
+    const salary=Math.round(tier.salary*multiplier);
+    const bonus=Math.round(tier.bonus*multiplier);
+    return {title:club,desc:`${tier.label} 영입 제안 · 계약 보너스 ${fee.toLocaleString("ko-KR")}만원 · 연봉 ${salary.toLocaleString("ko-KR")}만원`,action:()=>{
+      player.club=club;
+      player.salary=salary;
+      applyChoice(`${club}에서 영입했다! OVR ${ovr}에 걸맞은 계약을 맺었다.`,{fame:ovr>=82?12:ovr>=72?9:6,mental:5,money:fee+bonus});
+    }};
+  });
+  options.push({title:"현재 구단에 남는다",desc:"현재 팀에서 더 활약하고 다음 제안을 기다린다",action:()=>applyChoice("팀에 남아 실력을 더 증명하기로 했다.",{fame:3,mental:4,money:300})});
+  showEvent(`📩 OVR ${ovr} · 이적 제안 도착!`,`현재 종합 능력치는 ${ovr}야. 능력치에 맞는 ${tier.label} 구단들이 영입을 제안했어. 실력이 높아질수록 더 강한 구단과 높은 계약을 받을 수 있어.`,options,"TRANSFER MARKET");
+}
+
+// ======================================================
+// 3. 게임 시작과 커리어 종료
+// ======================================================
+$("startBtn").addEventListener("click",()=>{
+  const name=$("playerName").value.trim();
+  if(!name){alert("선수 이름을 입력해 줘!");return;}
+  player=newPlayer(name);
+  $("startScreen").classList.add("hidden");$("gameOverScreen").classList.add("hidden");$("gameScreen").classList.remove("hidden");
+  render();nextEvent();
+});
+function endCareer(){
+  $("gameScreen").classList.add("hidden");$("gameOverScreen").classList.remove("hidden");
+  $("careerSummary").textContent=`${player.name} 선수는 ${player.age}세까지 ${player.club} 등에서 활약했어. 총 번돈은 ${player.money.toLocaleString("ko-KR")}만원, 골은 ${player.goals}골, 우승은 ${player.cups}회야.`;
+  $("nickname").value=player.name.slice(0,6);
+  $("rankMessage").textContent="";
+  $("saveRankBtn").disabled=!!player.rankSubmitted;busySaving=false;
+  loadRanking();
+}
+
+// ======================================================
+// 4. Firebase TOP 3 랭킹
+// ======================================================
+function safeRenderRanking(records){
+  const list=$("rankList");list.innerHTML="";
+  const medals=["🥇","🥈","🥉"];
+  if(!records.length){
+    const li=document.createElement("li");li.textContent="아직 등록된 기록이 없어. 첫 번째 기록을 등록해 봐!";list.append(li);return;
+  }
+  records.slice(0,3).forEach((record,index)=>{
+    const li=document.createElement("li");
+    const name=document.createElement("span");name.className="rankName";
+    // innerHTML 대신 textContent를 사용해 닉네임의 HTML 태그 실행을 막습니다.
+    name.textContent=`${medals[index]} ${record.name}`;
+    const score=document.createElement("strong");score.textContent=Number(record.money||0).toLocaleString("ko-KR")+"만원";
+    li.append(name,score);list.append(li);
+  });
+}
+function initializeRankingOnce(){
+  if(!rankingInitPromise){
+    rankingInitPromise=(async()=>{
+      // Firebase에 초기화 완료 표시가 없을 때만 과거 TOP 3를 한 번 삭제합니다.
+      const markerResponse=await fetch(RESET_MARKER_URL,{method:"GET",cache:"no-store"});
+      if(!markerResponse.ok)throw new Error("랭킹 초기화 상태를 확인하지 못했어.");
+      const alreadyReset=await markerResponse.json();
+      if(alreadyReset===true)return;
+
+      const deleteResponse=await fetch(RANKING_URL,{method:"DELETE"});
+      if(!deleteResponse.ok)throw new Error("이전 랭킹 삭제에 실패했어.");
+
+      const markResponse=await fetch(RESET_MARKER_URL,{
+        method:"PUT",
+        headers:{"Content-Type":"application/json"},
+        body:"true"
+      });
+      if(!markResponse.ok)throw new Error("랭킹 초기화 표시를 저장하지 못했어.");
+    })();
+  }
+  return rankingInitPromise;
+}
+
+async function loadRanking(){
+  $("rankList").innerHTML="<li>랭킹을 불러오는 중...</li>";
+  try{
+    await initializeRankingOnce();
+    const response=await fetch(RANKING_URL,{method:"GET",cache:"no-store"});
+    if(!response.ok)throw new Error("랭킹을 불러오지 못했어.");
+    const data=await response.json();
+    const records=Array.isArray(data)?data:[];
+    records.sort((a,b)=>Number(b.money||0)-Number(a.money||0));
+    safeRenderRanking(records.slice(0,3));
+  }catch(error){
+    $("rankList").innerHTML="";
+    const li=document.createElement("li");li.textContent="랭킹을 불러오지 못했어. 인터넷 연결과 Firebase 설정을 확인해 줘."; $("rankList").append(li);
+  }
+}
+async function saveRanking(){
+  if(busySaving || !player || player.rankSubmitted)return;
+  const nickname=$("nickname").value.trim();
+  // 한글, 영어, 숫자만 허용하며 2~6글자인지 검사합니다.
+  if(!/^[가-힣a-zA-Z0-9]{2,6}$/.test(nickname)){
+    $("rankMessage").textContent="닉네임은 한글, 영어, 숫자로 2~6글자 입력해 줘.";
+    return;
+  }
+  busySaving=true;$("saveRankBtn").disabled=true;
+  $("rankMessage").textContent="기록을 서버에 저장하는 중...";
+  try{
+    await initializeRankingOnce();
+    // 1) 서버에 있는 기존 TOP 3 기록을 먼저 가져옵니다.
+    const getResponse=await fetch(RANKING_URL,{method:"GET",cache:"no-store"});
+    if(!getResponse.ok)throw new Error("기존 랭킹을 읽지 못했어.");
+    const oldData=await getResponse.json();
+    const oldRecords=Array.isArray(oldData)?oldData:[];
+    // 같은 닉네임은 기존 기록을 교체해 중복으로 쌓이지 않게 합니다.
+    const uniqueRecords=oldRecords.filter(record=>record.name!==nickname);
+    // 2) 새 기록을 합치고 번돈이 많은 순서대로 정렬합니다.
+    uniqueRecords.push({name:nickname,money:player.money});
+    uniqueRecords.sort((a,b)=>Number(b.money||0)-Number(a.money||0));
+    const top3=uniqueRecords.slice(0,3);
+    // 3) 상위 3개 기록만 서버에 저장합니다.
+    const putResponse=await fetch(RANKING_URL,{
+      method:"PUT",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify(top3)
+    });
+    if(!putResponse.ok)throw new Error("랭킹 저장에 실패했어.");
+    safeRenderRanking(top3);
+    player.rankSubmitted=true;
+    $("saveRankBtn").disabled=true;
+    $("rankMessage").textContent="기록 등록 완료! 이 커리어의 기록은 다시 등록할 수 없어.";
+  }catch(error){
+    $("rankMessage").textContent="저장에 실패했어. 인터넷 연결과 Firebase 데이터베이스 규칙을 확인해 줘.";
+  }finally{
+    busySaving=false;
+    $("saveRankBtn").disabled=!!player.rankSubmitted;
+  }
+}
+$("saveRankBtn").addEventListener("click",saveRanking);
+$("restartBtn").addEventListener("click",()=>{
+  player=null;$("gameOverScreen").classList.add("hidden");$("startScreen").classList.remove("hidden");
+  $("playerName").value="";
+});
+
+// 처음 화면에서도 현재 공용 랭킹을 확인할 수 있도록 게임 오버 때 불러옵니다.
+// Firebase Realtime Database 규칙에서 읽기/쓰기 권한이 허용되어 있어야 합니다.
+// 페이지를 처음 열 때 과거 랭킹을 한 번만 초기화합니다.
+initializeRankingOnce().catch(error=>console.warn("랭킹 초기화 실패:",error));
+</script>
+</body>
+</html>

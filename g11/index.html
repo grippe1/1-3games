@@ -1,0 +1,1493 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>네온 슬리더 아레나 (slither.io 스타일)</title>
+  <style>
+    /* 기본 여백 및 화면 고정 설정 (모바일 스크롤/당겨서 새로고침 방지) */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #070913;
+      color: #f4f7ff;
+      font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+      touch-action: none;
+    }
+
+    /* 전체 화면 게임 캔버스 */
+    #gameCanvas {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      background: radial-gradient(circle at center, #10162d 0%, #070913 100%);
+    }
+
+    /* 상단 상태 표시줄(HUD) */
+    .hud {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 10;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .hud-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .stat-pill {
+      background: rgba(14, 20, 42, 0.82);
+      border: 1px solid rgba(110, 231, 255, 0.3);
+      backdrop-filter: blur(8px);
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .stat-pill span.val {
+      color: #5ef2ff;
+      font-size: 15px;
+    }
+
+    .stat-pill.time-pill span.val {
+      color: #ffd166;
+    }
+
+    .help-pill {
+      background: rgba(14, 20, 42, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      color: #b8c4e0;
+    }
+
+    /* 모바일 터치 부스트 버튼 */
+    #boostBtn {
+      position: fixed;
+      right: 18px;
+      bottom: 22px;
+      z-index: 15;
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 209, 102, 0.75);
+      background: radial-gradient(circle at 30% 30%, rgba(255, 209, 102, 0.35), rgba(255, 110, 64, 0.22));
+      color: #ffe599;
+      font-weight: 800;
+      font-size: 13px;
+      box-shadow: 0 0 22px rgba(255, 180, 70, 0.35);
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      backdrop-filter: blur(6px);
+      touch-action: none;
+    }
+
+    #boostBtn.active {
+      transform: scale(0.94);
+      background: radial-gradient(circle at 30% 30%, rgba(255, 209, 102, 0.65), rgba(255, 90, 95, 0.45));
+      box-shadow: 0 0 30px rgba(255, 209, 102, 0.7);
+    }
+
+    @media (hover: none) and (pointer: coarse), (max-width: 768px) {
+      #boostBtn {
+        display: flex;
+      }
+      .help-pill {
+        display: none;
+      }
+      .stat-pill {
+        padding: 6px 10px;
+        font-size: 12px;
+      }
+      .stat-pill span.val {
+        font-size: 13px;
+      }
+    }
+
+    /* 시작 / 게임 오버 화면 오버레이 */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(5, 8, 18, 0.74);
+      backdrop-filter: blur(7px);
+      overflow-y: auto;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 460px;
+      background: linear-gradient(165deg, rgba(20, 28, 56, 0.96), rgba(11, 16, 34, 0.97));
+      border: 1px solid rgba(110, 231, 255, 0.32);
+      border-radius: 22px;
+      padding: 24px 22px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65), 0 0 30px rgba(72, 219, 251, 0.14);
+      text-align: center;
+      margin: auto;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(94, 242, 255, 0.14);
+      border: 1px solid rgba(94, 242, 255, 0.35);
+      color: #6ef3ff;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      font-size: 26px;
+      font-weight: 900;
+      line-height: 1.25;
+      margin-bottom: 8px;
+      background: linear-gradient(90deg, #6ef3ff, #b794f4, #ff9ebb);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .desc {
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: #c5d0ea;
+      margin-bottom: 16px;
+    }
+
+    .rule-box {
+      background: rgba(8, 12, 26, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 14px;
+      padding: 12px 14px;
+      text-align: left;
+      font-size: 12.5px;
+      line-height: 1.6;
+      color: #d6dff5;
+      margin-bottom: 18px;
+    }
+
+    .rule-box li {
+      margin-left: 16px;
+      margin-bottom: 4px;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 13px 18px;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #38bdf8, #818cf8, #f472b6);
+      color: #070913;
+      font-size: 16px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(99, 102, 241, 0.4);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      width: 100%;
+      margin-top: 10px;
+      padding: 11px 16px;
+      border-radius: 14px;
+      border: 1px solid rgba(110, 231, 255, 0.35);
+      background: rgba(110, 231, 255, 0.1);
+      color: #d7f8ff;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(110, 231, 255, 0.2);
+    }
+
+    /* 게임 오버 점수 요약 박스 */
+    .final-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 14px 0 18px;
+    }
+
+    .final-box {
+      background: rgba(8, 12, 26, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 10px 6px;
+    }
+
+    .final-box .label {
+      font-size: 11px;
+      color: #9fb0d4;
+      margin-bottom: 4px;
+    }
+
+    .final-box .num {
+      font-size: 17px;
+      font-weight: 900;
+      color: #5ef2ff;
+    }
+
+    /* 실시간 랭킹 등록 입력줄 */
+    .rank-submit-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .nick-input {
+      flex: 1;
+      min-width: 0;
+      padding: 11px 13px;
+      border-radius: 12px;
+      border: 1px solid rgba(110, 231, 255, 0.35);
+      background: rgba(7, 11, 24, 0.9);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 700;
+      outline: none;
+    }
+
+    .nick-input:focus {
+      border-color: #5ef2ff;
+      box-shadow: 0 0 0 3px rgba(94, 242, 255, 0.18);
+    }
+
+    .btn-save {
+      padding: 11px 15px;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(135deg, #34d399, #38bdf8);
+      color: #061018;
+      font-size: 13.5px;
+      font-weight: 900;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-save:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .status-msg {
+      min-height: 18px;
+      font-size: 12px;
+      color: #93c5fd;
+      margin-bottom: 12px;
+    }
+
+    .status-msg.ok {
+      color: #6ee7b7;
+    }
+
+    .status-msg.err {
+      color: #fda4af;
+    }
+
+    /* TOP 3 리더보드 */
+    .leaderboard {
+      background: rgba(8, 12, 26, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      padding: 12px;
+      text-align: left;
+    }
+
+    .leaderboard-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: #e2e8f0;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .leaderboard-title small {
+      font-size: 11px;
+      color: #8ea2c8;
+      font-weight: 500;
+    }
+
+    .rank-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .rank-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.035);
+      font-size: 13px;
+    }
+
+    .rank-item:nth-child(1) {
+      background: rgba(250, 204, 21, 0.13);
+      border: 1px solid rgba(250, 204, 21, 0.3);
+    }
+
+    .rank-item:nth-child(2) {
+      background: rgba(203, 213, 225, 0.1);
+      border: 1px solid rgba(203, 213, 225, 0.22);
+    }
+
+    .rank-item:nth-child(3) {
+      background: rgba(251, 146, 60, 0.11);
+      border: 1px solid rgba(251, 146, 60, 0.25);
+    }
+
+    .rank-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .medal {
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    .rank-nick {
+      font-weight: 700;
+      color: #f8fafc;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .rank-score {
+      font-weight: 900;
+      color: #5ef2ff;
+      margin-left: 10px;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+  <!-- 전체 화면 캔버스 -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- 상단 상태 표시줄(HUD) -->
+  <header class="hud">
+    <div class="hud-group">
+      <div class="stat-pill">점수 <span class="val" id="hudScore">0</span></div>
+      <div class="stat-pill">길이 <span class="val" id="hudLength">12</span></div>
+      <div class="stat-pill time-pill">남은 시간 <span class="val" id="hudTime">120s</span></div>
+    </div>
+    <div class="help-pill">이동: 방향키 / WASD / 마우스·터치 · 부스트: Space / 버튼</div>
+  </header>
+
+  <!-- 스마트폰용 부스트 버튼 -->
+  <button id="boostBtn" type="button" aria-label="부스트">⚡<br/>BOOST</button>
+
+  <!-- 시작 화면 -->
+  <section id="startScreen" class="overlay">
+    <div class="card">
+      <div class="badge">코우미의 웹 아레나</div>
+      <h1>네온 슬리더 아레나</h1>
+      <p class="desc">빛나는 먹이를 먹고 길게 자라나세요! 다른 뱀의 몸통이나 바깥 경계에 닿으면 게임 오버!</p>
+      <ul class="rule-box">
+        <li><b>먹이 &amp; 성장:</b> 빛나는 구슬을 먹으면 점수와 길이가 올라갑니다.</li>
+        <li><b>부스트:</b> 길이가 12 이상일 때 Space 또는 BOOST 버튼으로 빠르게 달릴 수 있어요(조금씩 길이가 줄어듭니다).</li>
+        <li><b>역전 찬스:</b> 다른 뱀을 내 몸통으로 막아 부딪히게 만들면 큰 먹이들이 쏟아집니다!</li>
+      </ul>
+      <button id="startBtn" class="btn-primary" type="button">게임 시작하기</button>
+    </div>
+  </section>
+
+  <!-- 게임 오버 & 실시간 TOP 3 랭킹 화면 -->
+  <section id="gameOverScreen" class="overlay hidden">
+    <div class="card">
+      <div class="badge" id="gameOverReason">충돌 발생!</div>
+      <h1>게임 오버</h1>
+      <p class="desc" id="gameOverSub">멋진 플레이였어요! 기록을 남기고 친구들과 TOP 3를 겨뤄 보세요.</p>
+
+      <div class="final-stats">
+        <div class="final-box">
+          <div class="label">최종 점수</div>
+          <div class="num" id="finalScore">0</div>
+        </div>
+        <div class="final-box">
+          <div class="label">최대 길이</div>
+          <div class="num" id="finalLength">12</div>
+        </div>
+        <div class="final-box">
+          <div class="label">생존 시간</div>
+          <div class="num" id="finalTime">0초</div>
+        </div>
+      </div>
+
+      <!-- 닉네임 입력 및 기록 등록 -->
+      <div class="rank-submit-row">
+        <input
+          id="nicknameInput"
+          class="nick-input"
+          type="text"
+          maxlength="6"
+          placeholder="닉네임 (2~6글자)"
+          autocomplete="off"
+        />
+        <button id="saveRankBtn" class="btn-save" type="button">기록 등록하기</button>
+      </div>
+      <div id="rankStatusMsg" class="status-msg"></div>
+
+      <!-- 실시간 TOP 3 랭킹 목록 -->
+      <div class="leaderboard">
+        <div class="leaderboard-title">
+          <span>실시간 TOP 3 랭킹</span>
+          <small id="roomBadge"></small>
+        </div>
+        <ul id="top3List" class="rank-list">
+          <li class="rank-item"><span class="rank-nick">랭킹 불러오는 중...</span></li>
+        </ul>
+      </div>
+
+      <button id="restartBtn" class="btn-primary" style="margin-top: 14px;" type="button">다시 플레이하기</button>
+      <button id="backStartBtn" class="btn-secondary" type="button">시작 화면으로</button>
+    </div>
+  </section>
+
+  <script>
+    /* =========================================================================
+       1. Firebase Realtime Database 설정 (고정 랭킹 방 ID)
+       ========================================================================= */
+    const FIREBASE_DB_URL = "https://top3-278a0-default-rtdb.firebaseio.com";
+    // 다른 게임과 겹치지 않도록 고정된 영문+숫자 방 ID를 사용합니다.
+    const GAME_ROOM_ID = "slither_neon_k7m9p2";
+    const RANKING_ENDPOINT = `${FIREBASE_DB_URL}/${GAME_ROOM_ID}/top3.json`;
+
+    document.getElementById("roomBadge").textContent = `방: ${GAME_ROOM_ID}`;
+
+    // 닉네임 출력 시 HTML 태그가 실행되지 않도록 안전하게 변환합니다.
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    // 닉네임 검사: 공백 제거 후 한글/영문/숫자 2~6글자만 허용합니다.
+    function validateNickname(raw) {
+      const cleaned = raw.trim();
+      const regex = /^[가-힣a-zA-Z0-9]{2,6}$/;
+      if (!regex.test(cleaned)) {
+        return { ok: false, message: "닉네임은 한글/영문/숫자 2~6글자로 입력해 주세요." };
+      }
+      return { ok: true, value: cleaned };
+    }
+
+    // 기존 TOP 3 랭킹을 GET으로 불러옵니다.
+    async function fetchTop3() {
+      const res = await fetch(RANKING_ENDPOINT, { method: "GET", cache: "no-store" });
+      if (!res.ok) throw new Error("랭킹 서버 응답 오류");
+      const data = await res.json();
+      if (!Array.isArray(data)) return [];
+      return data
+        .filter((item) => item && typeof item.nickname === "string" && typeof item.score === "number")
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 3);
+    }
+
+    // 🥇 1등, 🥈 2등, 🥉 3등만 화면에 보여 줍니다.
+    function renderTop3(list) {
+      const ul = document.getElementById("top3List");
+      const medals = ["🥇", "🥈", "🥉"];
+      const topThree = (Array.isArray(list) ? list : [])
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 3);
+
+      if (topThree.length === 0) {
+        ul.innerHTML = `<li class="rank-item"><span class="rank-nick">아직 등록된 기록이 없어요. 첫 1등이 되어 보세요!</span></li>`;
+        return;
+      }
+
+      ul.innerHTML = topThree
+        .map((entry, idx) => {
+          const safeNick = escapeHtml(entry.nickname);
+          const safeScore = Math.max(0, Math.floor(Number(entry.score) || 0));
+          return `
+            <li class="rank-item">
+              <div class="rank-left">
+                <span class="medal">${medals[idx] || "🏅"}</span>
+                <span class="rank-nick">${safeNick}</span>
+              </div>
+              <span class="rank-score">${safeScore.toLocaleString()}점</span>
+            </li>
+          `;
+        })
+        .join("");
+    }
+
+    // 새 점수를 기존 TOP 3과 합쳐 정렬한 뒤 상위 3개(slice(0, 3))만 PUT으로 저장합니다.
+    let isSavingRank = false;
+    async function saveRanking(nickname, score) {
+      if (isSavingRank) return;
+      isSavingRank = true;
+
+      const saveBtn = document.getElementById("saveRankBtn");
+      const statusEl = document.getElementById("rankStatusMsg");
+      saveBtn.disabled = true;
+      statusEl.className = "status-msg";
+      statusEl.textContent = "실시간 랭킹에 기록을 반영하는 중...";
+
+      try {
+        const currentTop3 = await fetchTop3();
+        const newEntry = {
+          nickname,
+          score: Math.max(0, Math.floor(score)),
+          updatedAt: Date.now()
+        };
+
+        const mergedTop3 = [...currentTop3, newEntry]
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 3);
+
+        const putRes = await fetch(RANKING_ENDPOINT, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(mergedTop3)
+        });
+
+        if (!putRes.ok) throw new Error("기록 저장 실패");
+
+        renderTop3(mergedTop3);
+        const rankIndex = mergedTop3.findIndex(
+          (item) =>
+            item.nickname === newEntry.nickname &&
+            item.score === newEntry.score &&
+            item.updatedAt === newEntry.updatedAt
+        );
+
+        statusEl.className = "status-msg ok";
+        if (rankIndex !== -1) {
+          statusEl.textContent = `등록 완료! 현재 ${rankIndex + 1}등으로 올라갔어요! 🎉`;
+        } else {
+          statusEl.textContent = "등록 완료! 아쉽게도 TOP 3 안에는 들지 못했지만 멋졌어요!";
+        }
+      } catch (err) {
+        statusEl.className = "status-msg err";
+        statusEl.textContent = "네트워크 문제로 랭킹 저장에 실패했어요. 잠시 후 다시 시도해 주세요.";
+      } finally {
+        isSavingRank = false;
+        saveBtn.disabled = false;
+      }
+    }
+
+    /* =========================================================================
+       2. 게임 상수 및 상태 변수
+       ========================================================================= */
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const WORLD_RADIUS = 1750;
+    const ROUND_DURATION = 120;
+    const INITIAL_LENGTH = 12;
+    const SEGMENT_SPACING = 7.5;
+    const BASE_SPEED = 185;
+    const BOOST_SPEED = 325;
+    const TURN_SPEED = 5.4;
+    const FOOD_COUNT = 240;
+    const BOT_COUNT = 9;
+
+    const PALETTES = [
+      { head: "#5ef2ff", body: "#06b6d4", glow: "rgba(94, 242, 255, 0.55)" },
+      { head: "#f472b6", body: "#db2777", glow: "rgba(244, 114, 182, 0.55)" },
+      { head: "#a78bfa", body: "#7c3aed", glow: "rgba(167, 139, 250, 0.55)" },
+      { head: "#34d399", body: "#059669", glow: "rgba(52, 211, 153, 0.55)" },
+      { head: "#fbbf24", body: "#d97706", glow: "rgba(251, 191, 36, 0.55)" },
+      { head: "#fb7185", body: "#e11d48", glow: "rgba(251, 113, 133, 0.55)" }
+    ];
+
+    const BOT_NAMES = ["번개꼬리", "네온여우", "별빛뱀", "달토끼", "코스모스", "로켓핑거", "스파크", "민트초코", "태양왕"];
+
+    // 화면 상태: "start" | "playing" | "gameover"
+    let gameState = "start";
+    let lastTimestamp = 0;
+    let elapsedTime = 0;
+    let remainingTime = ROUND_DURATION;
+    let score = 0;
+    let maxLength = INITIAL_LENGTH;
+    let boostDrainAccumulator = 0;
+
+    // 시각 효과 변수 (흔들림, 깜빡임, 점수 팝업, 입자)
+    let screenShake = 0;
+    let flashAlpha = 0;
+    let flashColor = "255, 80, 110";
+    let popups = [];
+    let particles = [];
+
+    // 조작 입력 상태
+    const keys = {
+      up: false,
+      down: false,
+      left: false,
+      right: false,
+      boost: false
+    };
+    let pointerActive = false;
+    let pointerWorldTarget = null;
+    let touchOrigin = null;
+    let touchCurrent = null;
+
+    // 게임 오브젝트
+    let player = null;
+    let bots = [];
+    let foods = [];
+
+    // 화면 크기에 맞춰 캔버스 해상도 조절
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(1, window.innerWidth);
+      const h = Math.max(1, window.innerHeight);
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    /* =========================================================================
+       3. 생성 및 시각 효과 함수
+       ========================================================================= */
+    function randomPointInArena(margin = 140) {
+      const r = Math.sqrt(Math.random()) * Math.max(100, WORLD_RADIUS - margin);
+      const theta = Math.random() * Math.PI * 2;
+      return {
+        x: Math.cos(theta) * r,
+        y: Math.sin(theta) * r
+      };
+    }
+
+    function createSnake(name, x, y, angle, palette, isBot = false, length = INITIAL_LENGTH) {
+      const segments = [];
+      for (let i = 0; i < length; i++) {
+        segments.push({
+          x: x - Math.cos(angle) * i * SEGMENT_SPACING,
+          y: y - Math.sin(angle) * i * SEGMENT_SPACING
+        });
+      }
+      return {
+        name,
+        isBot,
+        x,
+        y,
+        angle,
+        targetAngle: angle,
+        length,
+        segments,
+        palette,
+        alive: true,
+        boosting: false,
+        aiTimer: Math.random() * 1.2 + 0.4,
+        invulnTimer: 0.6
+      };
+    }
+
+    function spawnFood(x, y, value = 10, color = null, big = false) {
+      const pos = (typeof x === "number" && typeof y === "number")
+        ? { x, y }
+        : randomPointInArena(70);
+      const pal = PALETTES[Math.floor(Math.random() * PALETTES.length)];
+      foods.push({
+        x: pos.x,
+        y: pos.y,
+        value,
+        radius: big ? 8.5 : (value >= 25 ? 7 : 4.6),
+        color: color || pal.head,
+        glow: pal.glow,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+
+    function addPopup(x, y, text, color = "#6ef3ff") {
+      popups.push({
+        x,
+        y,
+        text,
+        color,
+        life: 0.95,
+        maxLife: 0.95
+      });
+    }
+
+    function addBurst(x, y, color, count = 18) {
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+        const spd = 65 + Math.random() * 165;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          radius: 2.5 + Math.random() * 3.5,
+          color,
+          life: 0.45 + Math.random() * 0.35,
+          maxLife: 0.8
+        });
+      }
+    }
+
+    function triggerFeedback(shake = 8, flash = 0.25, rgb = "255, 80, 110") {
+      screenShake = Math.max(screenShake, shake);
+      flashAlpha = Math.max(flashAlpha, flash);
+      flashColor = rgb;
+    }
+
+    function initWorld() {
+      score = 0;
+      elapsedTime = 0;
+      remainingTime = ROUND_DURATION;
+      maxLength = INITIAL_LENGTH;
+      boostDrainAccumulator = 0;
+      screenShake = 0;
+      flashAlpha = 0;
+      popups = [];
+      particles = [];
+      foods = [];
+      bots = [];
+      pointerWorldTarget = null;
+
+      player = createSnake("나", 0, 0, -Math.PI / 2, PALETTES[0], false, INITIAL_LENGTH);
+
+      for (let i = 0; i < BOT_COUNT; i++) {
+        const spot = randomPointInArena(260);
+        const ang = Math.random() * Math.PI * 2;
+        const pal = PALETTES[(i + 1) % PALETTES.length];
+        const startLen = INITIAL_LENGTH + Math.floor(Math.random() * 14);
+        bots.push(createSnake(BOT_NAMES[i % BOT_NAMES.length], spot.x, spot.y, ang, pal, true, startLen));
+      }
+
+      for (let i = 0; i < FOOD_COUNT; i++) {
+        const isBonus = Math.random() < 0.14;
+        spawnFood(null, null, isBonus ? 25 : 10, null, isBonus);
+      }
+
+      updateHud();
+    }
+
+    /* =========================================================================
+       4. 키보드 / 마우스 / 터치 입력 처리
+       ========================================================================= */
+    window.addEventListener("keydown", (e) => {
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", " "].includes(e.key) || e.code === "Space") {
+        if (gameState === "playing") e.preventDefault();
+      }
+      if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") keys.up = true;
+      if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") keys.down = true;
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = true;
+      if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = true;
+      if (e.code === "Space") keys.boost = true;
+    });
+
+    window.addEventListener("keyup", (e) => {
+      if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") keys.up = false;
+      if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") keys.down = false;
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = false;
+      if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = false;
+      if (e.code === "Space") keys.boost = false;
+    });
+
+    canvas.addEventListener("mousemove", (e) => {
+      if (gameState !== "playing" || !player) return;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      pointerWorldTarget = {
+        x: player.x + (e.clientX - vw / 2),
+        y: player.y + (e.clientY - vh / 2)
+      };
+    });
+
+    canvas.addEventListener("touchstart", (e) => {
+      if (gameState !== "playing" || !player || !e.changedTouches.length) return;
+      const t = e.changedTouches[0];
+      pointerActive = true;
+      touchOrigin = { x: t.clientX, y: t.clientY };
+      touchCurrent = { x: t.clientX, y: t.clientY };
+    }, { passive: true });
+
+    canvas.addEventListener("touchmove", (e) => {
+      if (gameState !== "playing" || !player || !touchOrigin || !e.changedTouches.length) return;
+      const t = e.changedTouches[0];
+      touchCurrent = { x: t.clientX, y: t.clientY };
+      const dx = touchCurrent.x - touchOrigin.x;
+      const dy = touchCurrent.y - touchOrigin.y;
+      if (Math.hypot(dx, dy) > 8) {
+        pointerWorldTarget = {
+          x: player.x + dx * 3,
+          y: player.y + dy * 3
+        };
+      }
+    }, { passive: true });
+
+    const clearTouch = () => {
+      pointerActive = false;
+      touchOrigin = null;
+      touchCurrent = null;
+    };
+    canvas.addEventListener("touchend", clearTouch);
+    canvas.addEventListener("touchcancel", clearTouch);
+
+    const boostBtn = document.getElementById("boostBtn");
+    const setBoostBtn = (active) => {
+      keys.boost = active;
+      boostBtn.classList.toggle("active", active);
+    };
+    boostBtn.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      setBoostBtn(true);
+    }, { passive: false });
+    boostBtn.addEventListener("touchend", (e) => {
+      e.preventDefault();
+      setBoostBtn(false);
+    }, { passive: false });
+    boostBtn.addEventListener("touchcancel", () => setBoostBtn(false));
+    boostBtn.addEventListener("mousedown", () => setBoostBtn(true));
+    boostBtn.addEventListener("mouseup", () => setBoostBtn(false));
+    boostBtn.addEventListener("mouseleave", () => setBoostBtn(false));
+
+    /* =========================================================================
+       5. 이동, AI, 먹이 획득 및 충돌 판정
+       ========================================================================= */
+    function normalizeAngle(a) {
+      while (a > Math.PI) a -= Math.PI * 2;
+      while (a < -Math.PI) a += Math.PI * 2;
+      return a;
+    }
+
+    function steerSnake(snake, desiredAngle, dt) {
+      const diff = normalizeAngle(desiredAngle - snake.angle);
+      const maxTurn = TURN_SPEED * dt;
+      if (Math.abs(diff) <= maxTurn) {
+        snake.angle = desiredAngle;
+      } else {
+        snake.angle = normalizeAngle(snake.angle + Math.sign(diff) * maxTurn);
+      }
+    }
+
+    function moveSnakeSegments(snake, speed, dt) {
+      snake.x += Math.cos(snake.angle) * speed * dt;
+      snake.y += Math.sin(snake.angle) * speed * dt;
+
+      if (snake.invulnTimer > 0) {
+        snake.invulnTimer = Math.max(0, snake.invulnTimer - dt);
+      }
+
+      const pts = snake.segments;
+      pts.unshift({ x: snake.x, y: snake.y });
+
+      const updated = [{ x: snake.x, y: snake.y }];
+      let accumDist = 0;
+      let prev = pts[0];
+
+      for (let i = 1; i < pts.length && updated.length < Math.floor(snake.length); i++) {
+        const curr = pts[i];
+        const d = Math.hypot(curr.x - prev.x, curr.y - prev.y);
+        accumDist += d;
+        while (accumDist >= SEGMENT_SPACING && updated.length < Math.floor(snake.length)) {
+          const overshoot = accumDist - SEGMENT_SPACING;
+          const ratio = d > 0 ? (d - overshoot) / d : 0;
+          const nx = prev.x + (curr.x - prev.x) * ratio;
+          const ny = prev.y + (curr.y - prev.y) * ratio;
+          const newPt = { x: nx, y: ny };
+          updated.push(newPt);
+          prev = newPt;
+          accumDist = overshoot;
+        }
+        prev = curr;
+      }
+
+      while (updated.length < Math.max(3, Math.floor(snake.length))) {
+        const tail = updated[updated.length - 1];
+        updated.push({
+          x: tail.x - Math.cos(snake.angle) * SEGMENT_SPACING,
+          y: tail.y - Math.sin(snake.angle) * SEGMENT_SPACING
+        });
+      }
+
+      snake.segments = updated;
+    }
+
+    function updatePlayer(dt) {
+      if (!player || !player.alive) return;
+
+      const kx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+      const ky = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+
+      if (kx !== 0 || ky !== 0) {
+        player.targetAngle = Math.atan2(ky, kx);
+      } else if (pointerWorldTarget) {
+        const dx = pointerWorldTarget.x - player.x;
+        const dy = pointerWorldTarget.y - player.y;
+        if (Math.hypot(dx, dy) > 6) {
+          player.targetAngle = Math.atan2(dy, dx);
+        }
+      }
+
+      steerSnake(player, player.targetAngle, dt);
+
+      const canBoost = keys.boost && player.length >= 12;
+      player.boosting = canBoost;
+      const speed = canBoost ? BOOST_SPEED : BASE_SPEED;
+
+      if (canBoost) {
+        boostDrainAccumulator += dt * 4.2;
+        if (boostDrainAccumulator >= 1) {
+          const drop = Math.floor(boostDrainAccumulator);
+          boostDrainAccumulator -= drop;
+          player.length = Math.max(INITIAL_LENGTH, player.length - drop);
+          if (Math.random() < 0.55) {
+            const tail = player.segments[player.segments.length - 1] || player;
+            spawnFood(
+              tail.x + (Math.random() - 0.5) * 10,
+              tail.y + (Math.random() - 0.5) * 10,
+              5,
+              player.palette.head,
+              false
+            );
+          }
+        }
+      }
+
+      moveSnakeSegments(player, speed, dt);
+
+      if (player.length > maxLength) {
+        maxLength = Math.floor(player.length);
+      }
+    }
+
+    function updateBots(dt) {
+      for (const bot of bots) {
+        if (!bot.alive) continue;
+
+        bot.aiTimer -= dt;
+        const distFromCenter = Math.hypot(bot.x, bot.y);
+
+        if (distFromCenter > WORLD_RADIUS - 220) {
+          bot.targetAngle = Math.atan2(-bot.y, -bot.x);
+        } else if (bot.aiTimer <= 0) {
+          bot.aiTimer = 0.5 + Math.random() * 1.1;
+
+          let nearestFood = null;
+          let bestDist = 260;
+          for (let i = 0; i < foods.length; i += 2) {
+            const f = foods[i];
+            const d = Math.hypot(f.x - bot.x, f.y - bot.y);
+            if (d < bestDist) {
+              bestDist = d;
+              nearestFood = f;
+            }
+          }
+
+          if (nearestFood) {
+            bot.targetAngle = Math.atan2(nearestFood.y - bot.y, nearestFood.x - bot.x);
+          } else {
+            bot.targetAngle = normalizeAngle(bot.angle + (Math.random() - 0.5) * 1.8);
+          }
+        }
+
+        steerSnake(bot, bot.targetAngle, dt);
+        bot.boosting = false;
+        moveSnakeSegments(bot, BASE_SPEED * 0.92, dt);
+      }
+    }
+
+    function checkFoodEating(snake) {
+      if (!snake || !snake.alive) return;
+      const headRadius = 11 + Math.min(8, snake.length * 0.06);
+
+      for (let i = foods.length - 1; i >= 0; i--) {
+        const f = foods[i];
+        const dist = Math.hypot(snake.x - f.x, snake.y - f.y);
+        if (dist <= headRadius + f.radius + 4) {
+          foods.splice(i, 1);
+          const growth = f.value >= 25 ? 1.4 : (f.value >= 10 ? 0.65 : 0.35);
+          snake.length += growth;
+
+          if (!snake.isBot) {
+            score += f.value;
+            if (snake.length > maxLength) maxLength = Math.floor(snake.length);
+            addPopup(f.x, f.y - 8, `+${f.value}`, f.color);
+            if (f.value >= 25) {
+              triggerFeedback(3.5, 0.08, "94, 242, 255");
+            }
+          }
+        }
+      }
+
+      while (foods.length < FOOD_COUNT) {
+        const isBonus = Math.random() < 0.14;
+        spawnFood(null, null, isBonus ? 25 : 10, null, isBonus);
+      }
+    }
+
+    function eliminateSnake(snake, killerIsPlayer = false) {
+      if (!snake.alive) return;
+      snake.alive = false;
+      addBurst(snake.x, snake.y, snake.palette.head, 24);
+
+      const step = Math.max(1, Math.floor(snake.segments.length / 26));
+      for (let i = 0; i < snake.segments.length; i += step) {
+        const seg = snake.segments[i];
+        spawnFood(
+          seg.x + (Math.random() - 0.5) * 14,
+          seg.y + (Math.random() - 0.5) * 14,
+          15,
+          snake.palette.head,
+          true
+        );
+      }
+
+      if (snake.isBot) {
+        if (killerIsPlayer) {
+          score += 100;
+          addPopup(snake.x, snake.y - 14, "처치 보너스 +100!", "#ffd166");
+          triggerFeedback(9, 0.18, "255, 209, 102");
+        }
+        setTimeout(() => {
+          if (gameState !== "playing") return;
+          const spot = randomPointInArena(260);
+          const ang = Math.random() * Math.PI * 2;
+          const pal = PALETTES[Math.floor(Math.random() * PALETTES.length)];
+          bots.push(createSnake(
+            BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)],
+            spot.x,
+            spot.y,
+            ang,
+            pal,
+            true,
+            INITIAL_LENGTH + Math.floor(Math.random() * 10)
+          ));
+        }, 1800);
+      }
+    }
+
+    function checkCollisions() {
+      const allSnakes = [player, ...bots].filter((s) => s && s.alive);
+
+      for (const snake of allSnakes) {
+        if (Math.hypot(snake.x, snake.y) >= WORLD_RADIUS - 10) {
+          if (!snake.isBot) {
+            triggerFeedback(14, 0.42, "255, 75, 110");
+            eliminateSnake(snake, false);
+            endGame("경기장 경계에 부딪혔어요!");
+            return;
+          } else {
+            eliminateSnake(snake, false);
+            continue;
+          }
+        }
+
+        if (snake.invulnTimer > 0) continue;
+
+        const headRadius = 9.5;
+        for (const other of allSnakes) {
+          if (other === snake || !other.alive) continue;
+          const bodyRadius = 9.5 + Math.min(6, other.length * 0.04);
+
+          for (let i = 1; i < other.segments.length; i++) {
+            const seg = other.segments[i];
+            const d = Math.hypot(snake.x - seg.x, snake.y - seg.y);
+            if (d < headRadius + bodyRadius - 2) {
+              if (!snake.isBot) {
+                triggerFeedback(15, 0.45, "255, 75, 110");
+                eliminateSnake(snake, false);
+                endGame(`${other.name}의 몸통에 부딪혔어요!`);
+                return;
+              } else {
+                eliminateSnake(snake, !other.isBot);
+                break;
+              }
+            }
+          }
+          if (!snake.alive) break;
+        }
+      }
+
+      bots = bots.filter((b) => b.alive);
+    }
+
+    /* =========================================================================
+       6. 캔버스 그리기 함수
+       ========================================================================= */
+    function drawArenaGrid(camX, camY, vw, vh) {
+      const gridSize = 60;
+      const startX = Math.floor((camX - vw / 2) / gridSize) * gridSize;
+      const endX = camX + vw / 2 + gridSize;
+      const startY = Math.floor((camY - vh / 2) / gridSize) * gridSize;
+      const endY = camY + vh / 2 + gridSize;
+
+      ctx.strokeStyle = "rgba(110, 231, 255, 0.06)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let x = startX; x <= endX; x += gridSize) {
+        ctx.moveTo(x, startY);
+        ctx.lineTo(x, endY);
+      }
+      for (let y = startY; y <= endY; y += gridSize) {
+        ctx.moveTo(startX, y);
+        ctx.lineTo(endX, y);
+      }
+      ctx.stroke();
+
+      ctx.save();
+      ctx.strokeStyle = "#ff4d6d";
+      ctx.lineWidth = 6;
+      ctx.shadowColor = "rgba(255, 77, 109, 0.7)";
+      ctx.shadowBlur = 18;
+      ctx.beginPath();
+      ctx.arc(0, 0, WORLD_RADIUS, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawFoods(timeSec) {
+      for (const f of foods) {
+        const pulse = 1 + Math.sin(timeSec * 5 + f.phase) * 0.16;
+        const r = f.radius * pulse;
+
+        ctx.save();
+        ctx.fillStyle = f.color;
+        ctx.shadowColor = f.glow;
+        ctx.shadowBlur = f.value >= 25 ? 14 : 8;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function drawSnake(snake) {
+      if (!snake || !snake.alive) return;
+      const segs = snake.segments;
+      const baseR = 10.5 + Math.min(6.5, snake.length * 0.045);
+
+      for (let i = segs.length - 1; i >= 0; i--) {
+        const seg = segs[i];
+        const taper = i === segs.length - 1 ? 0.55 : Math.max(0.62, 1 - (i / (segs.length + 12)) * 0.35);
+        const r = baseR * taper;
+
+        ctx.save();
+        if (snake.boosting) {
+          ctx.shadowColor = "#ffd166";
+          ctx.shadowBlur = 14;
+        } else {
+          ctx.shadowColor = snake.palette.glow;
+          ctx.shadowBlur = i === 0 ? 14 : 6;
+        }
+        ctx.fillStyle = i === 0 ? snake.palette.head : (i % 2 === 0 ? snake.palette.body : snake.palette.head);
+        ctx.beginPath();
+        ctx.arc(seg.x, seg.y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      const eyeOffsetForward = baseR * 0.42;
+      const eyeOffsetSide = baseR * 0.45;
+      const perpX = -Math.sin(snake.angle);
+      const perpY = Math.cos(snake.angle);
+      const fwdX = Math.cos(snake.angle);
+      const fwdY = Math.sin(snake.angle);
+
+      const leftEyeX = snake.x + fwdX * eyeOffsetForward + perpX * eyeOffsetSide;
+      const leftEyeY = snake.y + fwdY * eyeOffsetForward + perpY * eyeOffsetSide;
+      const rightEyeX = snake.x + fwdX * eyeOffsetForward - perpX * eyeOffsetSide;
+      const rightEyeY = snake.y + fwdY * eyeOffsetForward - perpY * eyeOffsetSide;
+
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(leftEyeX, leftEyeY, 3.6, 0, Math.PI * 2);
+      ctx.arc(rightEyeX, rightEyeY, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#090d1a";
+      ctx.beginPath();
+      ctx.arc(leftEyeX + fwdX * 1.2, leftEyeY + fwdY * 1.2, 1.8, 0, Math.PI * 2);
+      ctx.arc(rightEyeX + fwdX * 1.2, rightEyeY + fwdY * 1.2, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.font = "700 12px Pretendard, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = snake.isBot ? "rgba(226, 232, 240, 0.78)" : "#6ef3ff";
+      ctx.fillText(snake.name, snake.x, snake.y - baseR - 10);
+      ctx.restore();
+    }
+
+    function drawEffects() {
+      for (const p of particles) {
+        const alpha = Math.max(0, p.life / p.maxLife);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      for (const pop of popups) {
+        const alpha = Math.max(0, pop.life / pop.maxLife);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.font = "800 14px Pretendard, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = pop.color;
+        ctx.fillText(pop.text, pop.x, pop.y);
+        ctx.restore();
+      }
+    }
+
+    function drawTouchJoystick() {
+      if (!pointerActive || !touchOrigin || !touchCurrent || gameState !== "playing") return;
+      ctx.save();
+      ctx.strokeStyle = "rgba(94, 242, 255, 0.35)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(touchOrigin.x, touchOrigin.y, 42, 0, Math.PI * 2);
+      ctx.stroke();
+
+      const dx = touchCurrent.x - touchOrigin.x;
+      const dy = touchCurrent.y - touchOrigin.y;
+      const dist = Math.min(42, Math.hypot(dx, dy));
+      const ang = Math.atan2(dy, dx);
+      ctx.fillStyle = "rgba(94, 242, 255, 0.65)";
+      ctx.beginPath();
+      ctx.arc(touchOrigin.x + Math.cos(ang) * dist, touchOrigin.y + Math.sin(ang) * dist, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function renderFrame(timeSec) {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      ctx.clearRect(0, 0, vw, vh);
+
+      const camX = player ? player.x : 0;
+      const camY = player ? player.y : 0;
+
+      let shakeX = 0;
+      let shakeY = 0;
+      if (screenShake > 0.2) {
+        shakeX = (Math.random() - 0.5) * screenShake * 2;
+        shakeY = (Math.random() - 0.5) * screenShake * 2;
+      }
+
+      ctx.save();
+      ctx.translate(vw / 2 - camX + shakeX, vh / 2 - camY + shakeY);
+
+      drawArenaGrid(camX, camY, vw, vh);
+      drawFoods(timeSec);
+      for (const bot of bots) drawSnake(bot);
+      if (player) drawSnake(player);
+      drawEffects();
+
+      ctx.restore();
+
+      if (flashAlpha > 0.01) {
+        ctx.save();
+        ctx.fillStyle = `rgba(${flashColor}, ${flashAlpha})`;
+        ctx.fillRect(0, 0, vw, vh);
+        ctx.restore();
+      }
+
+      drawTouchJoystick();
+    }
+
+    /* =========================================================================
+       7. HUD, 화면 전환 및 메인 루프
+       ========================================================================= */
+    function updateHud() {
+      document.getElementById("hudScore").textContent = Math.floor(score).toLocaleString();
+      document.getElementById("hudLength").textContent = Math.floor(player ? player.length : INITIAL_LENGTH);
+      document.getElementById("hudTime").textContent = `${Math.max(0, Math.ceil(remainingTime))}s`;
+    }
+
+    // "start", "gameover", "playing" 상태에 따라 오버레이 표시 여부를 제어합니다.
+    function showScreen(name) {
+      document.getElementById("startScreen").classList.toggle("hidden", name !== "start");
+      document.getElementById("gameOverScreen").classList.toggle("hidden", name !== "gameover");
+    }
+
+    function startGame() {
+      initWorld();
+      gameState = "playing";
+      showScreen("playing");
+    }
+
+    async function endGame(reasonText) {
+      if (gameState === "gameover") return;
+      gameState = "gameover";
+      keys.boost = false;
+      boostBtn.classList.remove("active");
+
+      document.getElementById("gameOverReason").textContent = reasonText;
+      document.getElementById("finalScore").textContent = Math.floor(score).toLocaleString();
+      document.getElementById("finalLength").textContent = Math.floor(maxLength);
+      document.getElementById("finalTime").textContent = `${Math.floor(elapsedTime)}초`;
+
+      const statusEl = document.getElementById("rankStatusMsg");
+      statusEl.className = "status-msg";
+      statusEl.textContent = "최신 TOP 3 랭킹을 불러오는 중...";
+
+      const saveBtn = document.getElementById("saveRankBtn");
+      saveBtn.disabled = false;
+
+      showScreen("gameover");
+
+      try {
+        const list = await fetchTop3();
+        renderTop3(list);
+        statusEl.textContent = "닉네임을 입력하고 '기록 등록하기'를 눌러 보세요!";
+      } catch (e) {
+        renderTop3([]);
+        statusEl.className = "status-msg err";
+        statusEl.textContent = "랭킹을 불러오지 못했어요. 기록 등록 시 다시 시도합니다.";
+      }
+    }
+
+    function gameLoop(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+      lastTimestamp = timestamp;
+      const timeSec = timestamp / 1000;
+
+      if (gameState === "playing") {
+        elapsedTime += dt;
+        remainingTime -= dt;
+
+        if (remainingTime <= 0) {
+          remainingTime = 0;
+          updateHud();
+          endGame("제한 시간이 끝났어요!");
+        } else {
+          updatePlayer(dt);
+          updateBots(dt);
+          checkFoodEating(player);
+          for (const bot of bots) checkFoodEating(bot);
+          checkCollisions();
+          updateHud();
+        }
+      }
+
+      screenShake *= Math.pow(0.001, dt);
+      flashAlpha *= Math.pow(0.002, dt);
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      for (let i = popups.length - 1; i >= 0; i--) {
+        const pop = popups[i];
+        pop.y -= 28 * dt;
+        pop.life -= dt;
+        if (pop.life <= 0) popups.splice(i, 1);
+      }
+
+      renderFrame(timeSec);
+      requestAnimationFrame(gameLoop);
+    }
+
+    document.getElementById("startBtn").addEventListener("click", startGame);
+    document.getElementById("restartBtn").addEventListener("click", startGame);
+    document.getElementById("backStartBtn").addEventListener("click", () => {
+      gameState = "start";
+      showScreen("start");
+    });
+
+    document.getElementById("saveRankBtn").addEventListener("click", () => {
+      const nickInput = document.getElementById("nicknameInput");
+      const check = validateNickname(nickInput.value);
+      const statusEl = document.getElementById("rankStatusMsg");
+      if (!check.ok) {
+        statusEl.className = "status-msg err";
+        statusEl.textContent = check.message;
+        nickInput.focus();
+        return;
+      }
+      saveRanking(check.value, score);
+    });
+
+    document.getElementById("nicknameInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        document.getElementById("saveRankBtn").click();
+      }
+    });
+
+    initWorld();
+    showScreen("start");
+    requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>

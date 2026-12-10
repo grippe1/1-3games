@@ -1,0 +1,1380 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>슈퍼 프린세스: 얼음길 생존기</title>
+  <style>
+    /* =========================================
+       1. 기본 스타일 및 반응형 레이아웃 설정
+       ========================================= */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      background: linear-gradient(180deg, #2b193d 0%, #4a2559 50%, #723d7a 100%);
+      color: #ffffff;
+    }
+
+    #app {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    /* 게임 캔버스 영역 */
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      max-width: 640px;
+      background: linear-gradient(180deg, #b8f2e6 0%, #aed9e0 28%, #eefbff 28.5%, #cdeeff 100%);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+      touch-action: none;
+    }
+
+    /* 화면 흔들림 효과(충돌 시 발동) */
+    .shake {
+      animation: screenShake 0.32s ease-in-out;
+    }
+
+    @keyframes screenShake {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      20% { transform: translate(-7px, 4px) rotate(-0.8deg); }
+      40% { transform: translate(7px, -4px) rotate(0.8deg); }
+      60% { transform: translate(-5px, -3px) rotate(-0.5deg); }
+      80% { transform: translate(5px, 3px) rotate(0.5deg); }
+    }
+
+    /* =========================================
+       2. 상단 HUD (점수, 목숨/단계/시간, 조작안내)
+       ========================================= */
+    #hud {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 640px;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-badge {
+      background: rgba(43, 25, 61, 0.82);
+      backdrop-filter: blur(6px);
+      border: 1.5px solid rgba(255, 224, 240, 0.35);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: clamp(12px, 3.2vw, 15px);
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+    }
+
+    .hud-guide {
+      align-self: center;
+      background: rgba(43, 25, 61, 0.7);
+      border-radius: 12px;
+      padding: 4px 10px;
+      font-size: clamp(11px, 2.8vw, 12.5px);
+      color: #ffe5f1;
+      text-align: center;
+    }
+
+    /* =========================================
+       3. 양 끝 이동 힌트 화살표 (중앙 기준 좌/우 클릭 영역 안내)
+       ========================================= */
+    .edge-hint {
+      position: absolute;
+      top: 54%;
+      transform: translateY(-50%);
+      font-size: clamp(22px, 5vw, 32px);
+      color: rgba(74, 37, 89, 0.28);
+      font-weight: 900;
+      pointer-events: none;
+      z-index: 5;
+      transition: transform 0.12s ease, color 0.12s ease;
+    }
+
+    #edgeLeft {
+      left: clamp(8px, 2.5vw, 18px);
+    }
+
+    #edgeRight {
+      right: clamp(8px, 2.5vw, 18px);
+    }
+
+    .edge-hint.active {
+      color: rgba(190, 24, 93, 0.78);
+      transform: translateY(-50%) scale(1.18);
+    }
+
+    /* =========================================
+       4. 시작 / 게임 오버 오버레이 화면
+       ========================================= */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(24, 12, 38, 0.7);
+      backdrop-filter: blur(5px);
+      z-index: 20;
+      overflow-y: auto;
+    }
+
+    .overlay.active {
+      display: flex;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 460px;
+      background: linear-gradient(160deg, #2b193d 0%, #59255c 100%);
+      border: 2px solid rgba(255, 194, 226, 0.45);
+      border-radius: 22px;
+      padding: 22px 18px;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.52);
+      text-align: center;
+      max-height: 92dvh;
+      overflow-y: auto;
+    }
+
+    .card h1 {
+      font-size: clamp(22px, 6vw, 28px);
+      margin-bottom: 6px;
+      color: #ffd6ec;
+    }
+
+    .card .subtitle {
+      font-size: clamp(13px, 3.5vw, 14.5px);
+      color: #ffc2e2;
+      margin-bottom: 14px;
+      line-height: 1.45;
+    }
+
+    .rule-box {
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
+      padding: 12px 14px;
+      text-align: left;
+      font-size: clamp(12.5px, 3.3vw, 14px);
+      line-height: 1.55;
+      margin-bottom: 16px;
+      color: #fff5fa;
+    }
+
+    .rule-box li {
+      margin-left: 16px;
+      margin-bottom: 4px;
+    }
+
+    .btn {
+      width: 100%;
+      border: none;
+      border-radius: 14px;
+      padding: 13px 16px;
+      font-size: clamp(15px, 4vw, 17px);
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.12s ease, filter 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: linear-gradient(90deg, #ff70a6, #ff9770);
+      color: #2b193d;
+      box-shadow: 0 6px 18px rgba(255, 112, 166, 0.42);
+    }
+
+    .btn-secondary {
+      background: linear-gradient(90deg, #ffd166, #fca311);
+      color: #2b193d;
+      margin-top: 10px;
+      box-shadow: 0 6px 18px rgba(252, 163, 17, 0.35);
+    }
+
+    /* =========================================
+       5. 실시간 TOP 3 랭킹 박스
+       ========================================= */
+    .ranking-box {
+      margin-top: 14px;
+      background: rgba(20, 10, 32, 0.68);
+      border: 1.5px solid rgba(255, 194, 226, 0.35);
+      border-radius: 16px;
+      padding: 12px;
+      text-align: left;
+    }
+
+    .ranking-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 14px;
+      font-weight: 800;
+      color: #ffd166;
+    }
+
+    .ranking-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .ranking-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255, 255, 255, 0.07);
+      padding: 8px 10px;
+      border-radius: 10px;
+      font-size: clamp(13px, 3.5vw, 14.5px);
+      font-weight: 700;
+    }
+
+    .ranking-score {
+      color: #ffd6ec;
+    }
+
+    /* 닉네임 입력 폼 */
+    .submit-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .nickname-input {
+      flex: 1;
+      min-width: 0;
+      padding: 11px 12px;
+      border-radius: 12px;
+      border: 2px solid #ff9ebb;
+      background: rgba(255, 255, 255, 0.96);
+      color: #2b193d;
+      font-size: 15px;
+      font-weight: 700;
+      outline: none;
+    }
+
+    .nickname-input:focus {
+      border-color: #ffd166;
+    }
+
+    .btn-save {
+      padding: 11px 14px;
+      border: none;
+      border-radius: 12px;
+      background: #06d6a0;
+      color: #072436;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-save:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .status-msg {
+      margin-top: 8px;
+      min-height: 18px;
+      font-size: 12.5px;
+      color: #ffd166;
+      text-align: center;
+    }
+
+    .result-summary {
+      display: flex;
+      justify-content: space-around;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      padding: 10px;
+      margin-bottom: 12px;
+      font-weight: 800;
+      font-size: clamp(13px, 3.5vw, 15px);
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- 상단 HUD -->
+    <header id="hud">
+      <div class="hud-top-row">
+        <div class="hud-badge" id="hudScore">💎 점수: 0</div>
+        <div class="hud-badge" id="hudLives">❤️ 목숨: 3</div>
+        <div class="hud-badge" id="hudStageTime">👑 1단계 · 60초</div>
+      </div>
+      <div class="hud-guide">
+        이동: 화면 중앙 기준 <strong>왼쪽/오른쪽 터치·클릭</strong> 또는 <strong>← → / A D</strong>
+      </div>
+    </header>
+
+    <!-- 양 끝 힌트 화살표 (중앙 기준 좌/우 이동 직관화) -->
+    <div id="edgeLeft" class="edge-hint">◀</div>
+    <div id="edgeRight" class="edge-hint">▶</div>
+
+    <!-- 게임 캔버스 -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 1. 시작 화면 -->
+    <section id="startOverlay" class="overlay active" aria-label="시작 화면">
+      <div class="card">
+        <h1>👑 슈퍼 프린세스: 얼음길 생존기</h1>
+        <p class="subtitle">
+          반짝이는 얼음길에서 마법 보석과 티아라를 모으고,<br />
+          가시 얼음·눈덩이·깨진 얼음을 피하며 60초 동안 버텨라!
+        </p>
+
+        <ul class="rule-box">
+          <li><strong>좌/우 이동:</strong> 화면 중앙 기준 왼쪽을 누르면 왼쪽, 오른쪽을 누르면 오른쪽으로 이동! (키보드 <code>←</code><code>→</code>, <code>A</code><code>D</code>도 가능)</li>
+          <li><strong>점수 획득:</strong> 💎 마법보석(+100점), 👑 황금티아라(+250점), ✨ 요정배리어(무적 4초)</li>
+          <li><strong>위험 요소:</strong> 🪨 얼음바위, ⛄ 눈덩이, 💔 금 간 얼음 구멍에 닿으면 목숨 -1!</li>
+          <li><strong>단계 &amp; 시간:</strong> 60초 생존 목표! 15초마다 단계가 올라가며 속도가 빨라져요.</li>
+        </ul>
+
+        <button id="startBtn" class="btn btn-primary" type="button">게임 시작하기</button>
+
+        <!-- 시작 화면에서도 실시간 TOP 3 확인 가능 -->
+        <div class="ranking-box">
+          <div class="ranking-header">
+            <span>🏆 실시간 TOP 3 랭킹</span>
+            <span id="startRankState">불러오는 중...</span>
+          </div>
+          <ul id="startRankingList" class="ranking-list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 게임 오버 화면 -->
+    <section id="gameOverOverlay" class="overlay" aria-label="게임 오버 화면">
+      <div class="card">
+        <h1 id="gameOverTitle">💥 게임 오버!</h1>
+        <p id="gameOverReason" class="subtitle">공주님의 얼음길 모험이 끝났어요!</p>
+
+        <div class="result-summary">
+          <span id="finalScoreText">최종 점수: 0</span>
+          <span id="finalStageText">도달 단계: 1단계</span>
+        </div>
+
+        <!-- 닉네임 입력 및 기록 등록 -->
+        <div class="submit-row">
+          <input
+            id="nicknameInput"
+            class="nickname-input"
+            type="text"
+            minlength="2"
+            maxlength="6"
+            placeholder="닉네임 (2~6자)"
+            autocomplete="off"
+          />
+          <button id="saveRankBtn" class="btn-save" type="button">기록 등록하기</button>
+        </div>
+        <div id="rankStatusMsg" class="status-msg"></div>
+
+        <!-- 게임 오버 화면 실시간 TOP 3 -->
+        <div class="ranking-box">
+          <div class="ranking-header">
+            <span>🏆 실시간 TOP 3 랭킹</span>
+            <span id="overRankState">갱신 중...</span>
+          </div>
+          <ul id="overRankingList" class="ranking-list"></ul>
+        </div>
+
+        <button id="restartBtn" class="btn btn-secondary" type="button">다시 도전하기</button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    /* =====================================================================
+       [A] Firebase Realtime Database TOP 3 랭킹 설정
+       - 친구들과 게임 이름이 같아도 고유 방 ID로 랭킹이 섞이지 않게 고정합니다.
+       - Date.now()나 Math.random()을 쓰지 않고 고정 문자열을 사용합니다.
+       ===================================================================== */
+    const FIREBASE_DB_URL = "https://top3-278a0-default-rtdb.firebaseio.com";
+    const GAME_ROOM_ID = "super_princess_ice_4n8w2q";
+    const RANKING_ENDPOINT = `${FIREBASE_DB_URL}/${GAME_ROOM_ID}/top3.json`;
+
+    const MEDAL_ICONS = ["🥇", "🥈", "🥉"];
+
+    // HTML 태그 실행 방지(XSS 안전 처리)용 텍스트 이스케이프 함수
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    // 닉네임 유효성 검사: 앞뒤 공백 제거 후 2~6글자(한글, 영문, 숫자)
+    function validateNickname(raw) {
+      const cleaned = raw.trim();
+      const validPattern = /^[가-힣a-zA-Z0-9]{2,6}$/;
+      if (!validPattern.test(cleaned)) {
+        return {
+          ok: false,
+          message: "닉네임은 한글·영어·숫자 2~6글자로 입력해 주세요! (공백·특수문자 불가)"
+        };
+      }
+      return { ok: true, value: cleaned };
+    }
+
+    // 랭킹 배열 정규화 및 점수 내림차순 상위 3개 추출
+    function normalizeTop3(data) {
+      if (!Array.isArray(data)) return [];
+      return data
+        .filter((item) => item && typeof item.nickname === "string" && typeof item.score === "number")
+        .map((item) => ({
+          nickname: item.nickname.slice(0, 6),
+          score: Math.max(0, Math.floor(item.score)),
+          stage: Math.max(1, Math.floor(item.stage || 1))
+        }))
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 3);
+    }
+
+    // 화면의 TOP 3 리스트 DOM 렌더링 (1등, 2등, 3등만 표시)
+    function renderTop3List(listEl, stateEl, top3List, statusLabel) {
+      if (stateEl && statusLabel) {
+        stateEl.textContent = statusLabel;
+      }
+      if (!top3List || top3List.length === 0) {
+        listEl.innerHTML = `<li class="ranking-item"><span>아직 등록된 기록이 없어요! 첫 1등에 도전해 보세요.</span></li>`;
+        return;
+      }
+
+      listEl.innerHTML = top3List
+        .slice(0, 3)
+        .map((entry, idx) => {
+          const medal = MEDAL_ICONS[idx] || "🏅";
+          const safeName = escapeHtml(entry.nickname);
+          const safeScore = Number(entry.score).toLocaleString("ko-KR");
+          const safeStage = Number(entry.stage || 1);
+          return `
+            <li class="ranking-item">
+              <span>${medal} ${idx + 1}등 · ${safeName} <small style="opacity:0.75;">(${safeStage}단계)</small></span>
+              <span class="ranking-score">${safeScore}점</span>
+            </li>
+          `;
+        })
+        .join("");
+    }
+
+    // 서버에서 기존 TOP 3 불러오기 (GET)
+    async function fetchRanking() {
+      const res = await fetch(RANKING_ENDPOINT, { method: "GET", cache: "no-store" });
+      if (!res.ok) {
+        throw new Error(`랭킹 불러오기 실패 (HTTP ${res.status})`);
+      }
+      const data = await res.json();
+      return normalizeTop3(data);
+    }
+
+    async function refreshRankingUI(statusText = "실시간") {
+      try {
+        renderTop3List(startRankingList, startRankState, currentTop3, "불러오는 중...");
+        renderTop3List(overRankingList, overRankState, currentTop3, "불러오는 중...");
+        const latest = await fetchRanking();
+        currentTop3 = latest;
+        renderTop3List(startRankingList, startRankState, currentTop3, statusText);
+        renderTop3List(overRankingList, overRankState, currentTop3, statusText);
+      } catch (err) {
+        renderTop3List(startRankingList, startRankState, currentTop3, "연결 확인 필요");
+        renderTop3List(overRankingList, overRankState, currentTop3, "연결 확인 필요");
+      }
+    }
+
+    // 점수 저장 (saveRanking): GET -> 새 기록 합치기 -> 점수 높은 순 정렬 -> 상위 3개만 PUT
+    let isSavingRank = false;
+    async function saveRanking(nickname, score, stage) {
+      if (isSavingRank) return;
+      isSavingRank = true;
+      saveRankBtn.disabled = true;
+      rankStatusMsg.textContent = "랭킹 서버에 저장 중...";
+
+      try {
+        // 1. 기존 TOP 3를 먼저 GET으로 불러옴
+        const existingTop3 = await fetchRanking();
+
+        // 2. 새 기록을 합쳐 점수 높은 순으로 정렬 후 상위 3개만 남김
+        const mergedTop3 = [...existingTop3, {
+          nickname: nickname,
+          score: Math.max(0, Math.floor(score)),
+          stage: Math.max(1, Math.floor(stage))
+        }]
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 3);
+
+        // 3. 상위 3개만 PUT으로 저장
+        const putRes = await fetch(RANKING_ENDPOINT, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(mergedTop3)
+        });
+
+        if (!putRes.ok) {
+          throw new Error(`저장 실패 (HTTP ${putRes.status})`);
+        }
+
+        currentTop3 = mergedTop3;
+        renderTop3List(startRankingList, startRankState, currentTop3, "실시간");
+        renderTop3List(overRankingList, overRankState, currentTop3, "실시간");
+
+        const rankIndex = mergedTop3.findIndex(
+          (item) => item.nickname === nickname && item.score === Math.floor(score)
+        );
+        if (rankIndex !== -1) {
+          rankStatusMsg.textContent = `${MEDAL_ICONS[rankIndex]} ${rankIndex + 1}등으로 TOP 3에 등록되었어요!`;
+        } else {
+          rankStatusMsg.textContent = "기록이 반영되었어요! TOP 3 점수를 확인해 보세요.";
+        }
+      } catch (err) {
+        rankStatusMsg.textContent = "네트워크 문제로 저장에 실패했어요. 잠시 후 다시 시도해 주세요.";
+        saveRankBtn.disabled = false;
+      } finally {
+        isSavingRank = false;
+      }
+    }
+
+    /* =====================================================================
+       [B] 게임 상태 및 캔버스 초기화
+       ===================================================================== */
+    const appEl = document.getElementById("app");
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const hudScore = document.getElementById("hudScore");
+    const hudLives = document.getElementById("hudLives");
+    const hudStageTime = document.getElementById("hudStageTime");
+
+    const edgeLeft = document.getElementById("edgeLeft");
+    const edgeRight = document.getElementById("edgeRight");
+
+    const startOverlay = document.getElementById("startOverlay");
+    const gameOverOverlay = document.getElementById("gameOverOverlay");
+    const startBtn = document.getElementById("startBtn");
+    const restartBtn = document.getElementById("restartBtn");
+
+    const startRankingList = document.getElementById("startRankingList");
+    const overRankingList = document.getElementById("overRankingList");
+    const startRankState = document.getElementById("startRankState");
+    const overRankState = document.getElementById("overRankState");
+
+    const nicknameInput = document.getElementById("nicknameInput");
+    const saveRankBtn = document.getElementById("saveRankBtn");
+    const rankStatusMsg = document.getElementById("rankStatusMsg");
+    const finalScoreText = document.getElementById("finalScoreText");
+    const finalStageText = document.getElementById("finalStageText");
+    const gameOverTitle = document.getElementById("gameOverTitle");
+    const gameOverReason = document.getElementById("gameOverReason");
+
+    let currentTop3 = [];
+    let viewWidth = 480;
+    let viewHeight = 720;
+    let dpr = 1;
+
+    // 빙판 길 좌/우 경계 계산 (화면 너비에 맞춰 반응형)
+    function getTrackBounds() {
+      const margin = Math.max(24, viewWidth * 0.08);
+      return {
+        left: margin,
+        right: viewWidth - margin,
+        width: viewWidth - margin * 2
+      };
+    }
+
+    // 반응형 캔버스 리사이즈 (세로/가로 화면 모두 대응)
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      viewWidth = Math.max(300, rect.width);
+      viewHeight = Math.max(400, rect.height);
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      canvas.width = Math.floor(viewWidth * dpr);
+      canvas.height = Math.floor(viewHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      if (princess) {
+        princess.y = viewHeight * 0.78;
+        const track = getTrackBounds();
+        princess.x = Math.max(track.left + princess.radius, Math.min(track.right - princess.radius, princess.x));
+      }
+    }
+
+    // 게임 모드: "START" | "PLAYING" | "GAMEOVER"
+    let gameState = "START";
+
+    // 공주 캐릭터 객체
+    const princess = {
+      x: 240,
+      y: 540,
+      radius: 22,
+      vx: 0,
+      moveSpeed: 375,
+      invulnTimer: 0,     // 무적(깜빡임) 남은 시간(초)
+      shieldTimer: 0,     // 요정 배리어 남은 시간(초)
+      tilt: 0             // 좌/우 이동 기울기(라디안)
+    };
+
+    // 진행 상태
+    let score = 0;
+    let lives = 3;
+    let stage = 1;
+    let timeLeft = 60;      // 60초 생존 목표
+    let elapsedTotal = 0;
+
+    // 스폰 타이머
+    let hazardTimer = 0;
+    let itemTimer = 0;
+    let iceLineOffset = 0;
+
+    // 엔티티 배열
+    let hazards = [];       // 얼음바위(rock), 눈덩이(snowball), 깨진얼음구멍(crack)
+    let items = [];         // 마법보석(gem), 황금티아라(tiara), 요정배리어(shield)
+    let popups = [];        // +100, +250, -1목숨 등 점수/피드백 팝업
+    let particles = [];     // 반짝임·충돌 파티클
+
+    // 입력 상태 (중앙 기준 왼쪽/오른쪽 터치·클릭 + 키보드)
+    let moveDir = 0;        // -1: 왼쪽, 0: 정지, 1: 오른쪽
+    let keyLeft = false;
+    let keyRight = false;
+    let pointerLeft = false;
+    let pointerRight = false;
+
+    function updateMoveDirection() {
+      if (pointerLeft || keyLeft) {
+        moveDir = -1;
+      } else if (pointerRight || keyRight) {
+        moveDir = 1;
+      } else {
+        moveDir = 0;
+      }
+      edgeLeft.classList.toggle("active", moveDir === -1);
+      edgeRight.classList.toggle("active", moveDir === 1);
+    }
+
+    // 화면 중앙을 기준으로 왼쪽 클릭/터치 -> 왼쪽, 오른쪽 클릭/터치 -> 오른쪽
+    function applyPointerAtX(clientX) {
+      const rect = canvas.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      if (clientX < centerX) {
+        pointerLeft = true;
+        pointerRight = false;
+      } else {
+        pointerRight = true;
+        pointerLeft = false;
+      }
+      updateMoveDirection();
+    }
+
+    function clearPointerInput() {
+      pointerLeft = false;
+      pointerRight = false;
+      updateMoveDirection();
+    }
+
+    // 캔버스 포인터 이벤트 (마우스 & 멀티터치 지원)
+    canvas.addEventListener("pointerdown", (e) => {
+      if (gameState !== "PLAYING") return;
+      canvas.setPointerCapture(e.pointerId);
+      applyPointerAtX(e.clientX);
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (gameState !== "PLAYING") return;
+      if (e.buttons > 0 || e.pointerType === "touch") {
+        applyPointerAtX(e.clientX);
+      }
+    });
+
+    canvas.addEventListener("pointerup", clearPointerInput);
+    canvas.addEventListener("pointercancel", clearPointerInput);
+
+    // 키보드 이벤트 (←/→, A/D)
+    window.addEventListener("keydown", (e) => {
+      if (document.activeElement === nicknameInput) return;
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+        keyLeft = true;
+        updateMoveDirection();
+      } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+        keyRight = true;
+        updateMoveDirection();
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+        keyLeft = false;
+        updateMoveDirection();
+      } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+        keyRight = false;
+        updateMoveDirection();
+      }
+    });
+
+    /* =====================================================================
+       [C] 시각 효과(흔들림, 깜빡임, 점수 팝업, 파티클) & HUD 갱신
+       ===================================================================== */
+    function triggerShake() {
+      appEl.classList.remove("shake");
+      void appEl.offsetWidth; // 리플로우로 연속 흔들림 허용
+      appEl.classList.add("shake");
+    }
+
+    function addPopup(x, y, text, color) {
+      popups.push({
+        x,
+        y,
+        text,
+        color,
+        life: 0.9,
+        maxLife: 0.9
+      });
+    }
+
+    function spawnParticles(x, y, color, count = 10) {
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+        const speed = 60 + Math.random() * 130;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          size: 3 + Math.random() * 4,
+          color,
+          life: 0.45 + Math.random() * 0.25
+        });
+      }
+    }
+
+    function updateHUD() {
+      hudScore.textContent = `💎 점수: ${score.toLocaleString("ko-KR")}`;
+      const hearts = "❤️".repeat(Math.max(0, lives)) + "🖤".repeat(Math.max(0, 3 - lives));
+      hudLives.textContent = `${hearts} (${lives}/3)`;
+      const shieldBadge = princess.shieldTimer > 0 ? ` · ✨${princess.shieldTimer.toFixed(1)}s` : "";
+      hudStageTime.textContent = `👑 ${stage}단계 · ${Math.max(0, Math.ceil(timeLeft))}초${shieldBadge}`;
+    }
+
+    /* =====================================================================
+       [D] 게임 시작, 스폰, 충돌 판정, 게임 오버
+       ===================================================================== */
+    function startGame() {
+      const track = getTrackBounds();
+      princess.x = (track.left + track.right) / 2;
+      princess.y = viewHeight * 0.78;
+      princess.vx = 0;
+      princess.invulnTimer = 0;
+      princess.shieldTimer = 0;
+      princess.tilt = 0;
+
+      score = 0;
+      lives = 3;
+      stage = 1;
+      timeLeft = 60;
+      elapsedTotal = 0;
+
+      hazardTimer = 0.6;
+      itemTimer = 0.8;
+      hazards = [];
+      items = [];
+      popups = [];
+      particles = [];
+
+      clearPointerInput();
+      gameState = "PLAYING";
+      startOverlay.classList.remove("active");
+      gameOverOverlay.classList.remove("active");
+      updateHUD();
+    }
+
+    function endGame(clearedAllTime) {
+      if (gameState === "GAMEOVER") return;
+      gameState = "GAMEOVER";
+      clearPointerInput();
+
+      // 생존 보너스 점수 지급
+      if (clearedAllTime) {
+        score += 500;
+        gameOverTitle.textContent = "🎉 60초 얼음길 완주 성공!";
+        gameOverReason.textContent = "공주님 완주 보너스 +500점이 더해졌어요! TOP 3에 도전해 보세요.";
+      } else {
+        gameOverTitle.textContent = "💥 게임 오버!";
+        gameOverReason.textContent = "목숨을 모두 소진했어요. 닉네임을 남기고 TOP 3를 확인해 보세요!";
+      }
+
+      finalScoreText.textContent = `최종 점수: ${score.toLocaleString("ko-KR")}`;
+      finalStageText.textContent = `도달 단계: ${stage}단계`;
+
+      saveRankBtn.disabled = false;
+      rankStatusMsg.textContent = "";
+      nicknameInput.value = "";
+
+      gameOverOverlay.classList.add("active");
+      refreshRankingUI("실시간");
+    }
+
+    function spawnHazard() {
+      const track = getTrackBounds();
+      const pad = 26;
+      const x = track.left + pad + Math.random() * Math.max(20, track.width - pad * 2);
+
+      // 단계가 오를수록 눈덩이와 금 간 얼음 구멍 등장 비율 증가
+      const roll = Math.random();
+      let type = "rock";
+      if (roll > 0.68) type = "crack";
+      else if (roll > 0.34) type = "snowball";
+
+      const baseSpeed = 210 + (stage - 1) * 58;
+      const speed = baseSpeed * (0.9 + Math.random() * 0.25);
+
+      hazards.push({
+        type,
+        x,
+        y: -30,
+        radius: type === "crack" ? 24 : 20,
+        speed,
+        spin: 0
+      });
+    }
+
+    function spawnItem() {
+      const track = getTrackBounds();
+      const pad = 26;
+      const x = track.left + pad + Math.random() * Math.max(20, track.width - pad * 2);
+
+      const roll = Math.random();
+      let type = "gem";
+      if (roll > 0.86) type = "shield";
+      else if (roll > 0.58) type = "tiara";
+
+      const speed = 195 + (stage - 1) * 42;
+      items.push({
+        type,
+        x,
+        y: -25,
+        radius: 17,
+        speed,
+        bobPhase: Math.random() * Math.PI * 2
+      });
+    }
+
+    function handleDamage() {
+      if (princess.invulnTimer > 0) return;
+
+      // 요정 배리어가 켜져 있으면 배리어가 대신 막아줌
+      if (princess.shieldTimer > 0) {
+        princess.shieldTimer = 0;
+        princess.invulnTimer = 0.8;
+        spawnParticles(princess.x, princess.y, "#ff9ebb", 14);
+        addPopup(princess.x, princess.y - 26, "✨ 배리어 방어!", "#ffd6ec");
+        updateHUD();
+        return;
+      }
+
+      lives -= 1;
+      princess.invulnTimer = 1.35; // 피격 후 깜빡임 무적 시간
+      triggerShake();
+      spawnParticles(princess.x, princess.y, "#ff595e", 14);
+      addPopup(princess.x, princess.y - 26, "-1 ❤️", "#ff6b6b");
+      updateHUD();
+
+      if (lives <= 0) {
+        endGame(false);
+      }
+    }
+
+    function handleCollect(item) {
+      if (item.type === "gem") {
+        score += 100;
+        spawnParticles(item.x, item.y, "#4cc9f0", 8);
+        addPopup(item.x, item.y - 18, "+100 💎", "#caf0f8");
+      } else if (item.type === "tiara") {
+        score += 250;
+        spawnParticles(item.x, item.y, "#ffd166", 12);
+        addPopup(item.x, item.y - 18, "+250 👑", "#ffd166");
+      } else if (item.type === "shield") {
+        princess.shieldTimer = 4.0;
+        score += 50;
+        spawnParticles(item.x, item.y, "#ff70a6", 12);
+        addPopup(item.x, item.y - 18, "✨ 배리어! +50", "#ffc2e2");
+      }
+      updateHUD();
+    }
+
+    /* =====================================================================
+       [E] 매 프레임 업데이트 및 캔버스 그리기
+       ===================================================================== */
+    function updateGame(dt) {
+      if (gameState !== "PLAYING") return;
+
+      elapsedTotal += dt;
+      timeLeft -= dt;
+
+      // 15초마다 단계 상승 (1~4단계)
+      const nextStage = Math.min(4, Math.floor(elapsedTotal / 15) + 1);
+      if (nextStage !== stage) {
+        stage = nextStage;
+        addPopup(viewWidth / 2, viewHeight * 0.4, `👑 ${stage}단계 돌입!`, "#ffffff");
+      }
+
+      // 60초 생존 완료 체크
+      if (timeLeft <= 0) {
+        timeLeft = 0;
+        updateHUD();
+        endGame(true);
+        return;
+      }
+
+      // 얼음길 스크롤 오프셋
+      const scrollSpeed = 240 + (stage - 1) * 65;
+      iceLineOffset = (iceLineOffset + scrollSpeed * dt) % 60;
+
+      // 공주 좌/우 이동 (얼음 위 미끄러짐 느낌을 살린 부드러운 가속/감속)
+      const targetVx = moveDir * (princess.moveSpeed + (stage - 1) * 28);
+      const accel = moveDir !== 0 ? 18 : 12;
+      princess.vx += (targetVx - princess.vx) * Math.min(1, accel * dt);
+      princess.x += princess.vx * dt;
+
+      const track = getTrackBounds();
+      const minX = track.left + princess.radius;
+      const maxX = track.right - princess.radius;
+      if (princess.x < minX) {
+        princess.x = minX;
+        princess.vx = 0;
+      } else if (princess.x > maxX) {
+        princess.x = maxX;
+        princess.vx = 0;
+      }
+
+      // 이동 방향에 따른 기울기
+      const targetTilt = (princess.vx / princess.moveSpeed) * 0.22;
+      princess.tilt += (targetTilt - princess.tilt) * Math.min(1, 14 * dt);
+
+      if (princess.invulnTimer > 0) {
+        princess.invulnTimer = Math.max(0, princess.invulnTimer - dt);
+      }
+      if (princess.shieldTimer > 0) {
+        princess.shieldTimer = Math.max(0, princess.shieldTimer - dt);
+      }
+
+      // 위험물 스폰
+      hazardTimer -= dt;
+      if (hazardTimer <= 0) {
+        spawnHazard();
+        const interval = Math.max(0.42, 1.05 - (stage - 1) * 0.17);
+        hazardTimer = interval * (0.8 + Math.random() * 0.4);
+      }
+
+      // 아이템 스폰
+      itemTimer -= dt;
+      if (itemTimer <= 0) {
+        spawnItem();
+        itemTimer = 0.85 + Math.random() * 0.65;
+      }
+
+      // 위험물 이동 및 충돌 판정
+      for (let i = hazards.length - 1; i >= 0; i--) {
+        const h = hazards[i];
+        h.y += h.speed * dt;
+        h.spin += dt * 4;
+
+        const dx = h.x - princess.x;
+        const dy = h.y - princess.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < h.radius + princess.radius - 5) {
+          handleDamage();
+          hazards.splice(i, 1);
+          continue;
+        }
+
+        if (h.y - h.radius > viewHeight + 40) {
+          hazards.splice(i, 1);
+        }
+      }
+
+      // 아이템 이동 및 획득 판정
+      for (let i = items.length - 1; i >= 0; i--) {
+        const it = items[i];
+        it.y += it.speed * dt;
+        it.bobPhase += dt * 7;
+
+        const dx = it.x - princess.x;
+        const dy = it.y - princess.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < it.radius + princess.radius + 4) {
+          handleCollect(it);
+          items.splice(i, 1);
+          continue;
+        }
+
+        if (it.y - it.radius > viewHeight + 40) {
+          items.splice(i, 1);
+        }
+      }
+
+      // 팝업 업데이트
+      for (let i = popups.length - 1; i >= 0; i--) {
+        const p = popups[i];
+        p.y -= 42 * dt;
+        p.life -= dt;
+        if (p.life <= 0) popups.splice(i, 1);
+      }
+
+      // 파티클 업데이트
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+
+      // 생존 시간 경과에 따른 소소한 지속 점수(+15/초)
+      score += 15 * dt;
+      updateHUD();
+    }
+
+    function drawScene() {
+      ctx.clearRect(0, 0, viewWidth, viewHeight);
+
+      // 1. 배경 하늘 & 설산
+      ctx.fillStyle = "#8ecae6";
+      ctx.fillRect(0, 0, viewWidth, viewHeight * 0.24);
+
+      ctx.fillStyle = "#fff0f6";
+      ctx.beginPath();
+      ctx.moveTo(0, viewHeight * 0.24);
+      ctx.lineTo(viewWidth * 0.22, viewHeight * 0.11);
+      ctx.lineTo(viewWidth * 0.48, viewHeight * 0.24);
+      ctx.lineTo(viewWidth * 0.75, viewHeight * 0.12);
+      ctx.lineTo(viewWidth, viewHeight * 0.24);
+      ctx.closePath();
+      ctx.fill();
+
+      // 2. 얼음길 트랙
+      const track = getTrackBounds();
+      const iceGrad = ctx.createLinearGradient(0, viewHeight * 0.22, 0, viewHeight);
+      iceGrad.addColorStop(0, "#e0fbfc");
+      iceGrad.addColorStop(0.5, "#caf0f8");
+      iceGrad.addColorStop(1, "#ade8f4");
+      ctx.fillStyle = iceGrad;
+      ctx.fillRect(track.left, viewHeight * 0.22, track.width, viewHeight * 0.78);
+
+      // 트랙 좌/우 얼음 테두리
+      ctx.fillStyle = "#b5179e";
+      ctx.fillRect(track.left - 6, viewHeight * 0.22, 6, viewHeight * 0.78);
+      ctx.fillRect(track.right, viewHeight * 0.22, 6, viewHeight * 0.78);
+
+      // 움직이는 얼음 결 선
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.65)";
+      ctx.lineWidth = 2;
+      for (let y = viewHeight * 0.22 + iceLineOffset; y < viewHeight; y += 60) {
+        ctx.beginPath();
+        ctx.moveTo(track.left + 12, y);
+        ctx.lineTo(track.right - 12, y);
+        ctx.stroke();
+      }
+
+      // 화면 중앙 기준선(은은하게 표시)
+      ctx.save();
+      ctx.strokeStyle = "rgba(181, 23, 158, 0.14)";
+      ctx.setLineDash([6, 8]);
+      ctx.beginPath();
+      ctx.moveTo(viewWidth / 2, viewHeight * 0.24);
+      ctx.lineTo(viewWidth / 2, viewHeight);
+      ctx.stroke();
+      ctx.restore();
+
+      // 3. 위험물 그리기
+      for (const h of hazards) {
+        ctx.save();
+        ctx.translate(h.x, h.y);
+        if (h.type === "rock") {
+          ctx.fillStyle = "#5c5470";
+          ctx.beginPath();
+          ctx.arc(0, 0, h.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#b9b4c7";
+          ctx.beginPath();
+          ctx.arc(-5, -6, h.radius * 0.35, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (h.type === "snowball") {
+          ctx.rotate(h.spin);
+          ctx.fillStyle = "#ffffff";
+          ctx.strokeStyle = "#48cae4";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, h.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          // 깨진 얼음 구멍
+          ctx.fillStyle = "#2b193d";
+          ctx.strokeStyle = "#ff595e";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, h.radius * 1.1, h.radius * 0.72, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 4. 아이템 그리기
+      for (const it of items) {
+        const bobX = it.x + Math.sin(it.bobPhase) * 4;
+        ctx.save();
+        ctx.translate(bobX, it.y);
+        if (it.type === "gem") {
+          // 다이아몬드 마법보석
+          ctx.fillStyle = "#00b4d8";
+          ctx.strokeStyle = "#caf0f8";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(0, -15);
+          ctx.lineTo(14, -3);
+          ctx.lineTo(0, 15);
+          ctx.lineTo(-14, -3);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else if (it.type === "tiara") {
+          // 황금 티아라
+          ctx.fillStyle = "#ffd166";
+          ctx.strokeStyle = "#f77f00";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(-15, 8);
+          ctx.lineTo(-17, -8);
+          ctx.lineTo(-6, 0);
+          ctx.lineTo(0, -13);
+          ctx.lineTo(6, 0);
+          ctx.lineTo(17, -8);
+          ctx.lineTo(15, 8);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          // 요정 배리어 아이템
+          ctx.fillStyle = "rgba(255, 112, 166, 0.35)";
+          ctx.strokeStyle = "#ff4d8d";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, 16, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "bold 14px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("✨", 0, 1);
+        }
+        ctx.restore();
+      }
+
+      // 5. 공주 캐릭터 그리기 (피격 무적 시 깜빡임)
+      const shouldBlinkHide =
+        princess.invulnTimer > 0 && Math.floor(princess.invulnTimer * 16) % 2 === 0;
+
+      if (!shouldBlinkHide) {
+        ctx.save();
+        ctx.translate(princess.x, princess.y);
+        ctx.rotate(princess.tilt);
+
+        // 뒤로 흐르는 분홍 망토
+        ctx.fillStyle = "#ff4d8d";
+        ctx.beginPath();
+        ctx.moveTo(-13, -6);
+        ctx.lineTo(13, -6);
+        ctx.lineTo(22, 18);
+        ctx.lineTo(-22, 18);
+        ctx.closePath();
+        ctx.fill();
+
+        // 긴 금발 머리카락
+        ctx.fillStyle = "#ffd166";
+        ctx.beginPath();
+        ctx.ellipse(0, -4, 17, 20, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 공주 드레스 몸통
+        ctx.fillStyle = "#ff70a6";
+        ctx.beginPath();
+        ctx.moveTo(-10, 6);
+        ctx.lineTo(10, 6);
+        ctx.lineTo(17, 23);
+        ctx.lineTo(-17, 23);
+        ctx.closePath();
+        ctx.fill();
+
+        // 얼굴
+        ctx.fillStyle = "#ffe5d9";
+        ctx.beginPath();
+        ctx.arc(0, -6, 12, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 양볼 홍조
+        ctx.fillStyle = "rgba(255, 107, 139, 0.55)";
+        ctx.beginPath();
+        ctx.arc(-7, -3, 3, 0, Math.PI * 2);
+        ctx.arc(7, -3, 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 눈
+        ctx.fillStyle = "#2b193d";
+        ctx.beginPath();
+        ctx.arc(-4.5, -7, 2.3, 0, Math.PI * 2);
+        ctx.arc(4.5, -7, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 미소
+        ctx.strokeStyle = "#9d174d";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(0, -3, 3.5, 0.15 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
+
+        // 황금 왕관
+        ctx.fillStyle = "#ffb703";
+        ctx.strokeStyle = "#fb8500";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-10, -16);
+        ctx.lineTo(-11, -26);
+        ctx.lineTo(-4, -21);
+        ctx.lineTo(0, -29);
+        ctx.lineTo(4, -21);
+        ctx.lineTo(11, -26);
+        ctx.lineTo(10, -16);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 활성화된 요정 배리어 오라
+        if (princess.shieldTimer > 0) {
+          ctx.strokeStyle = "#ff70a6";
+          ctx.fillStyle = "rgba(255, 194, 226, 0.25)";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 2, princess.radius + 11, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      // 6. 파티클 & 점수 팝업 그리기
+      for (const pt of particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, pt.life * 2));
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      for (const p of popups) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.font = "900 17px sans-serif";
+        ctx.textAlign = "center";
+        ctx.strokeStyle = "#2b193d";
+        ctx.lineWidth = 4;
+        ctx.strokeText(p.text, p.x, p.y);
+        ctx.fillStyle = p.color;
+        ctx.fillText(p.text, p.x, p.y);
+        ctx.restore();
+      }
+    }
+
+    let lastTimestamp = performance.now();
+    function gameLoop(now) {
+      const dt = Math.min(0.05, Math.max(0, (now - lastTimestamp) / 1000));
+      lastTimestamp = now;
+
+      updateGame(dt);
+      drawScene();
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    /* =====================================================================
+       [F] 버튼 이벤트 및 초기 실행
+       ===================================================================== */
+    startBtn.addEventListener("click", startGame);
+    restartBtn.addEventListener("click", startGame);
+
+    saveRankBtn.addEventListener("click", async () => {
+      if (isSavingRank) return;
+      const check = validateNickname(nicknameInput.value);
+      if (!check.ok) {
+        rankStatusMsg.textContent = check.message;
+        nicknameInput.focus();
+        return;
+      }
+      await saveRanking(check.value, Math.floor(score), stage);
+    });
+
+    nicknameInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        saveRankBtn.click();
+      }
+    });
+
+    window.addEventListener("resize", resizeCanvas);
+
+    resizeCanvas();
+    updateHUD();
+    refreshRankingUI("실시간");
+    requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>

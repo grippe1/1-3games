@@ -1,0 +1,1586 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>말랑말랑 슬라임 ASMR</title>
+  <style>
+    /* 화면 스크롤, 텍스트 선택, 줌을 막아 핸드폰 앱처럼 보이게 설정 */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background: #141124;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    /* 세로 화면 비율에 맞추되 작은 폰에서는 꽉 차게 표시 */
+    #game-wrapper {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      max-width: 460px;
+      max-height: 920px;
+      overflow: hidden;
+      background: linear-gradient(180deg, #241942 0%, #3a2366 55%, #1d1633 100%);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none; /* 브라우저 기본 터치 스크롤/제스처 차단 */
+    }
+
+    /* 상단 점수, 남은 시간, 목숨 HUD */
+    #hud {
+      position: absolute;
+      top: 14px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .hud-pill {
+      background: rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      color: #fff;
+      padding: 7px 11px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+      white-space: nowrap;
+    }
+
+    /* 하단 조작 및 슬라임 색깔 변경 버튼 */
+    #bottom-controls {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 5;
+      pointer-events: auto;
+    }
+
+    .ctrl-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .ctrl-btn {
+      flex: 1;
+      height: 42px;
+      border: none;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      transition: transform 0.08s ease, background 0.15s ease;
+    }
+
+    .ctrl-btn:active {
+      transform: scale(0.95);
+      background: rgba(255, 255, 255, 0.28);
+    }
+
+    #colorBtn {
+      height: 38px;
+      font-size: 13px;
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    /* 시작 / 게임 오버 화면 오버레이 */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(18, 13, 36, 0.85);
+      backdrop-filter: blur(6px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 20px;
+      z-index: 10;
+      color: #fff;
+      overflow-y: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .emoji-hero {
+      font-size: 54px;
+      margin-bottom: 8px;
+      animation: floatBounce 2s infinite ease-in-out;
+    }
+
+    @keyframes floatBounce {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      50% { transform: translateY(-8px) scale(1.06); }
+    }
+
+    h1 {
+      font-size: 28px;
+      line-height: 1.2;
+      margin-bottom: 10px;
+      background: linear-gradient(90deg, #ff9ef5, #8cf7ff, #ffe47a);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .rule-text {
+      font-size: 14px;
+      line-height: 1.5;
+      color: #e4defa;
+      margin-bottom: 22px;
+      max-width: 330px;
+    }
+
+    .score-summary {
+      font-size: 19px;
+      font-weight: 800;
+      color: #ffe47a;
+      margin-bottom: 4px;
+    }
+
+    .sub-summary {
+      font-size: 13px;
+      color: #cfc7ee;
+      margin-bottom: 14px;
+    }
+
+    /* 닉네임 입력 & 기록 등록 박스 */
+    .ranking-form {
+      width: 100%;
+      max-width: 340px;
+      display: flex;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    #nicknameInput {
+      flex: 1;
+      min-width: 0;
+      height: 42px;
+      padding: 0 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      font-size: 14px;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    #nicknameInput::placeholder {
+      color: rgba(228, 222, 250, 0.65);
+    }
+
+    #nicknameInput:focus {
+      border-color: #8cf7ff;
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .register-btn {
+      height: 42px;
+      padding: 0 14px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #ffe47a 0%, #ff9ef5 100%);
+      color: #1c1233;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+
+    .register-btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .register-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .status-msg {
+      width: 100%;
+      max-width: 340px;
+      min-height: 18px;
+      font-size: 12px;
+      color: #8cf7ff;
+      margin-bottom: 10px;
+      text-align: left;
+    }
+
+    .status-msg.error {
+      color: #ff8fa8;
+    }
+
+    /* TOP 3 랭킹 보드 */
+    .ranking-box {
+      width: 100%;
+      max-width: 340px;
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 16px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      text-align: left;
+    }
+
+    .ranking-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #ffe47a;
+      margin-bottom: 8px;
+      text-align: center;
+    }
+
+    .ranking-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .ranking-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.22);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .rank-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .rank-medal {
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    .rank-name {
+      color: #fff;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .rank-score {
+      color: #8cf7ff;
+      flex-shrink: 0;
+    }
+
+    .rank-empty {
+      text-align: center;
+      color: #cfc7ee;
+      font-size: 12px;
+      padding: 8px 0;
+    }
+
+    .main-btn {
+      padding: 13px 34px;
+      font-size: 17px;
+      font-weight: 800;
+      color: #1c1233;
+      background: linear-gradient(135deg, #8cf7ff 0%, #ff9ef5 100%);
+      border: none;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(140, 247, 255, 0.35);
+      transition: transform 0.1s ease;
+    }
+
+    .main-btn:active {
+      transform: scale(0.95);
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrapper">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 게임 중 HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-pill" id="scoreDisplay">⭐ 0</div>
+      <div class="hud-pill" id="timeDisplay">⏱️ 03:00</div>
+      <div class="hud-pill" id="livesDisplay">❤️❤️❤️</div>
+    </div>
+
+    <!-- 시작 화면 -->
+    <div id="startScreen" class="overlay">
+      <div class="emoji-hero">🫧</div>
+      <h1>말랑말랑 슬라임 ASMR</h1>
+      <p class="rule-text">상하좌우로 빠르게 움직이며 별(⭐ +100점)을 먹고, 30초마다 나오는 물약(🧪)으로 목숨을 늘리며(최대 4개), 폭탄(💣)을 피해 보세요!</p>
+      <button class="main-btn" id="startBtn">시작</button>
+    </div>
+
+    <!-- 게임 오버 화면 -->
+    <div id="gameOverScreen" class="overlay hidden">
+      <div class="emoji-hero">🫧</div>
+      <h1 id="gameOverTitle">게임 오버!</h1>
+      <p class="score-summary" id="finalScoreText">최종 점수: 0점</p>
+      <p class="sub-summary" id="gameOverReason">목숨을 모두 소진했어요.</p>
+
+      <!-- 닉네임 입력 및 기록 등록 폼 -->
+      <div class="ranking-form">
+        <input
+          type="text"
+          id="nicknameInput"
+          maxlength="6"
+          placeholder="닉네임 (2~6자)"
+          autocomplete="off"
+        />
+        <button type="button" class="register-btn" id="registerRankBtn">기록 등록하기</button>
+      </div>
+      <div class="status-msg" id="rankStatusMsg"></div>
+
+      <!-- 실시간 TOP 3 랭킹 목록 -->
+      <div class="ranking-box">
+        <div class="ranking-title">🏆 실시간 TOP 3 랭킹</div>
+        <ul class="ranking-list" id="rankingList">
+          <li class="rank-empty">랭킹을 불러오는 중...</li>
+        </ul>
+      </div>
+
+      <button class="main-btn" id="restartBtn">다시하기</button>
+    </div>
+
+    <!-- 하단 조작 및 슬라임 색깔 변경 버튼 -->
+    <div id="bottom-controls" class="hidden">
+      <button class="ctrl-btn" id="colorBtn">🎨 슬라임 색깔: 소다핑크</button>
+      <div class="ctrl-row">
+        <button class="ctrl-btn" id="upBtn">▲ 위</button>
+        <button class="ctrl-btn" id="downBtn">▼ 아래</button>
+        <button class="ctrl-btn" id="popBtn">🫧 톡! 터뜨리기</button>
+      </div>
+      <div class="ctrl-row">
+        <button class="ctrl-btn" id="leftBtn">◀ 왼쪽</button>
+        <button class="ctrl-btn" id="rightBtn">오른쪽 ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 0. 실시간 TOP 3 랭킹 설정 (Firebase Realtime Database REST API)
+    // =========================================================================
+    const GAME_ROOM_ID = "slime_asmr_top3_9k4m2p";
+    const FIREBASE_BASE_URL = "https://top3-278a0-default-rtdb.firebaseio.com";
+    const RANKING_ENDPOINT = `${FIREBASE_BASE_URL}/${GAME_ROOM_ID}/top3.json`;
+
+    const NICKNAME_REGEX = /^[가-힣a-zA-Z0-9]{2,6}$/;
+    const MEDALS = ["🥇", "🥈", "🥉"];
+
+    const nicknameInput = document.getElementById("nicknameInput");
+    const registerRankBtn = document.getElementById("registerRankBtn");
+    const rankStatusMsg = document.getElementById("rankStatusMsg");
+    const rankingList = document.getElementById("rankingList");
+
+    let isSavingRanking = false;
+    let hasSubmittedCurrentScore = false;
+
+    function setRankStatus(message, isError = false) {
+      rankStatusMsg.textContent = message;
+      rankStatusMsg.classList.toggle("error", isError);
+    }
+
+    function normalizeTop3Entries(rawData) {
+      if (!rawData) return [];
+
+      const list = Array.isArray(rawData) ? rawData : Object.values(rawData);
+      return list
+        .filter((entry) => entry && typeof entry.nickname === "string" && typeof entry.score === "number" && Number.isFinite(entry.score))
+        .map((entry) => ({
+          nickname: entry.nickname.trim(),
+          score: Math.max(0, Math.floor(entry.score)),
+          updatedAt: typeof entry.updatedAt === "number" ? entry.updatedAt : 0
+        }))
+        .sort((a, b) => {
+          if (b.score !== a.score) return b.score - a.score;
+          return a.updatedAt - b.updatedAt;
+        })
+        .slice(0, 3);
+    }
+
+    function renderTop3(entries) {
+      rankingList.textContent = "";
+      const topThree = normalizeTop3Entries(entries);
+
+      if (topThree.length === 0) {
+        const emptyLi = document.createElement("li");
+        emptyLi.className = "rank-empty";
+        emptyLi.textContent = "아직 등록된 기록이 없어요. 첫 1등에 도전해 보세요!";
+        rankingList.appendChild(emptyLi);
+        return;
+      }
+
+      topThree.forEach((item, index) => {
+        const li = document.createElement("li");
+        li.className = "ranking-item";
+
+        const leftDiv = document.createElement("div");
+        leftDiv.className = "rank-left";
+
+        const medalSpan = document.createElement("span");
+        medalSpan.className = "rank-medal";
+        medalSpan.textContent = MEDALS[index] || `${index + 1}등`;
+
+        const nameSpan = document.createElement("span");
+        nameSpan.className = "rank-name";
+        nameSpan.textContent = item.nickname;
+
+        const scoreSpan = document.createElement("span");
+        scoreSpan.className = "rank-score";
+        scoreSpan.textContent = `${item.score}점`;
+
+        leftDiv.appendChild(medalSpan);
+        leftDiv.appendChild(nameSpan);
+        li.appendChild(leftDiv);
+        li.appendChild(scoreSpan);
+        rankingList.appendChild(li);
+      });
+    }
+
+    async function fetchTop3() {
+      const response = await fetch(RANKING_ENDPOINT, { method: "GET" });
+      if (!response.ok) {
+        throw new Error(`랭킹 불러오기 실패 (${response.status})`);
+      }
+      const data = await response.json();
+      return normalizeTop3Entries(data);
+    }
+
+    async function saveRanking(nickname, playerScore) {
+      const currentTop3 = await fetchTop3();
+      const merged = [
+        ...currentTop3,
+        {
+          nickname,
+          score: Math.max(0, Math.floor(playerScore)),
+          updatedAt: Date.now()
+        }
+      ];
+
+      const nextTop3 = merged
+        .sort((a, b) => {
+          if (b.score !== a.score) return b.score - a.score;
+          return a.updatedAt - b.updatedAt;
+        })
+        .slice(0, 3);
+
+      const putResponse = await fetch(RANKING_ENDPOINT, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(nextTop3)
+      });
+
+      if (!putResponse.ok) {
+        throw new Error(`랭킹 저장 실패 (${putResponse.status})`);
+      }
+
+      return nextTop3;
+    }
+
+    async function loadAndShowRanking() {
+      const loadingLi = document.createElement("li");
+      loadingLi.className = "rank-empty";
+      loadingLi.textContent = "TOP 3 랭킹을 불러오는 중...";
+      rankingList.textContent = "";
+      rankingList.appendChild(loadingLi);
+
+      try {
+        const top3 = await fetchTop3();
+        renderTop3(top3);
+      } catch (err) {
+        renderTop3([]);
+        setRankStatus("랭킹을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.", true);
+      }
+    }
+
+    async function handleRegisterRanking() {
+      if (isSavingRanking) return;
+
+      if (hasSubmittedCurrentScore) {
+        setRankStatus("이번 게임 점수는 이미 등록되었어요!", false);
+        return;
+      }
+
+      const rawNickname = nicknameInput.value.trim();
+      if (!NICKNAME_REGEX.test(rawNickname)) {
+        setRankStatus("닉네임은 한글, 영문, 숫자 2~6글자로 입력해 주세요.", true);
+        nicknameInput.focus();
+        return;
+      }
+
+      isSavingRanking = true;
+      registerRankBtn.disabled = true;
+      nicknameInput.disabled = true;
+      registerRankBtn.textContent = "등록 중...";
+      setRankStatus("서버에 기록을 저장하는 중이에요...");
+
+      try {
+        const updatedTop3 = await saveRanking(rawNickname, score);
+        renderTop3(updatedTop3);
+        hasSubmittedCurrentScore = true;
+        registerRankBtn.textContent = "등록 완료";
+        setRankStatus("TOP 3 랭킹이 업데이트되었어요! 🏆", false);
+      } catch (err) {
+        registerRankBtn.disabled = false;
+        nicknameInput.disabled = false;
+        registerRankBtn.textContent = "기록 등록하기";
+        setRankStatus("기록 등록에 실패했어요. 다시 시도해 주세요.", true);
+      } finally {
+        isSavingRanking = false;
+      }
+    }
+
+    registerRankBtn.addEventListener("click", handleRegisterRanking);
+    nicknameInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        handleRegisterRanking();
+      }
+    });
+
+    // =========================================================================
+    // 1. 캔버스 및 화면 크기 세팅 (고해상도 레티나 화면 대응)
+    // =========================================================================
+    const wrapper = document.getElementById("game-wrapper");
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const hud = document.getElementById("hud");
+    const scoreDisplay = document.getElementById("scoreDisplay");
+    const timeDisplay = document.getElementById("timeDisplay");
+    const livesDisplay = document.getElementById("livesDisplay");
+    const startScreen = document.getElementById("startScreen");
+    const gameOverScreen = document.getElementById("gameOverScreen");
+    const gameOverTitle = document.getElementById("gameOverTitle");
+    const finalScoreText = document.getElementById("finalScoreText");
+    const gameOverReason = document.getElementById("gameOverReason");
+    const bottomControls = document.getElementById("bottom-controls");
+
+    const startBtn = document.getElementById("startBtn");
+    const restartBtn = document.getElementById("restartBtn");
+    const colorBtn = document.getElementById("colorBtn");
+    const leftBtn = document.getElementById("leftBtn");
+    const rightBtn = document.getElementById("rightBtn");
+    const upBtn = document.getElementById("upBtn");
+    const downBtn = document.getElementById("downBtn");
+    const popBtn = document.getElementById("popBtn");
+
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+
+    function getMinSlimeY() {
+      return Math.max(slime.baseRadius + 64, height * 0.14);
+    }
+
+    function getMaxSlimeY() {
+      return Math.max(getMinSlimeY() + 60, height - slime.baseRadius - 156);
+    }
+
+    function clampSlimePosition() {
+      slime.x = Math.min(Math.max(slime.x, slime.baseRadius), Math.max(slime.baseRadius, width - slime.baseRadius));
+      slime.y = Math.min(Math.max(slime.y, getMinSlimeY()), getMaxSlimeY());
+    }
+
+    // =========================================================================
+    // 2. 슬라임 색깔 테마 목록
+    // =========================================================================
+    const slimePalettes = [
+      {
+        name: "소다핑크",
+        light: "#c4fbff",
+        mid: "#7ce8ff",
+        dark: "#ff9ef5",
+        bubbleRgb: "140, 247, 255"
+      },
+      {
+        name: "피치코랄",
+        light: "#fff0b8",
+        mid: "#ffad87",
+        dark: "#ff6b9d",
+        bubbleRgb: "255, 173, 135"
+      },
+      {
+        name: "민트버터",
+        light: "#e2fff0",
+        mid: "#7bf2c2",
+        dark: "#4ecdc4",
+        bubbleRgb: "123, 242, 194"
+      },
+      {
+        name: "블루베리라벤더",
+        light: "#efe6ff",
+        mid: "#b799ff",
+        dark: "#7b61ff",
+        bubbleRgb: "183, 153, 255"
+      },
+      {
+        name: "레몬소다",
+        light: "#ffffd4",
+        mid: "#fff078",
+        dark: "#9be564",
+        bubbleRgb: "255, 240, 120"
+      }
+    ];
+    let paletteIndex = 0;
+
+    function getCurrentPalette() {
+      return slimePalettes[paletteIndex];
+    }
+
+    function updateColorButtonText() {
+      colorBtn.textContent = `🎨 슬라임 색깔: ${getCurrentPalette().name}`;
+    }
+
+    function cycleSlimeColor() {
+      paletteIndex = (paletteIndex + 1) % slimePalettes.length;
+      updateColorButtonText();
+      playASMRSound("pop");
+      slime.targetStretchX = 1.24;
+      slime.targetStretchY = 0.8;
+
+      const rgb = getCurrentPalette().bubbleRgb;
+      for (let i = 0; i < 8; i++) {
+        const angle = (Math.PI * 2 * i) / 8;
+        bubbles.push({
+          x: slime.x,
+          y: slime.y,
+          vx: Math.cos(angle) * 3.8,
+          vy: Math.sin(angle) * 3.8 - 1.2,
+          r: 4 + Math.random() * 5,
+          alpha: 1,
+          hue: rgb
+        });
+      }
+    }
+
+    function resizeCanvas() {
+      const rect = wrapper.getBoundingClientRect();
+      width = rect.width;
+      height = rect.height;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      if (typeof slime !== "undefined") {
+        clampSlimePosition();
+      }
+    }
+
+    // =========================================================================
+    // 3. Web Audio ASMR 효과음
+    // =========================================================================
+    let audioCtx = null;
+    function playASMRSound(type) {
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        if (type === "star") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(660, now);
+          osc.frequency.exponentialRampToValueAtTime(1180, now + 0.12);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.15);
+        } else if (type === "potion") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(1320, now + 0.22);
+          gain.gain.setValueAtTime(0.16, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.25);
+        } else if (type === "pop") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.exponentialRampToValueAtTime(540, now + 0.08);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.1);
+        } else if (type === "bomb") {
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(170, now);
+          osc.frequency.exponentialRampToValueAtTime(55, now + 0.25);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.27);
+        }
+      } catch (e) {
+        // 오디오 제한 환경에서도 게임이 계속 동작하도록 예외를 무시합니다.
+      }
+    }
+
+    // =========================================================================
+    // 4. 게임 상태 및 슬라임 객체
+    // =========================================================================
+    const GAME_DURATION_MS = 3 * 60 * 1000; // 3분 = 180,000ms
+    const POTION_INTERVAL_MS = 30 * 1000;  // 30초마다 물약 등장 = 30,000ms
+    const STAR_POINTS = 100;               // 별에 닿으면 얻는 점수 = 100점
+    const MAX_LIVES = 4;                   // 최대 목숨 수 = 4개
+
+    let gameState = "start"; // "start" | "playing" | "gameover"
+    let score = 0;
+    let lives = 3;
+    let remainingMs = GAME_DURATION_MS;
+    let nextPotionAtMs = GAME_DURATION_MS - POTION_INTERVAL_MS;
+    let lastFrameTime = performance.now();
+    let spawnTimer = 0;
+    let difficulty = 1;
+    let screenShake = 0;
+
+    const slime = {
+      x: 200,
+      y: 500,
+      vx: 0,
+      vy: 0,
+      baseRadius: 46,
+      stretchX: 1,
+      stretchY: 1,
+      targetStretchX: 1,
+      targetStretchY: 1,
+      isDragging: false,
+      dragOffsetX: 0,
+      dragOffsetY: 0,
+      moveLeft: false,
+      moveRight: false,
+      moveUp: false,
+      moveDown: false,
+      wavePhase: 0
+    };
+
+    const fallingItems = [];
+    const bubbles = [];
+    const floatingTexts = [];
+
+    function formatTime(ms) {
+      const totalSec = Math.max(0, Math.ceil(ms / 1000));
+      const mins = Math.floor(totalSec / 60);
+      const secs = totalSec % 60;
+      return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+    }
+
+    function resetGame() {
+      score = 0;
+      lives = 3;
+      remainingMs = GAME_DURATION_MS;
+      nextPotionAtMs = GAME_DURATION_MS - POTION_INTERVAL_MS;
+      lastFrameTime = performance.now();
+      spawnTimer = 14;
+      difficulty = 1.2;
+      screenShake = 0;
+      fallingItems.length = 0;
+      bubbles.length = 0;
+      floatingTexts.length = 0;
+
+      hasSubmittedCurrentScore = false;
+      isSavingRanking = false;
+      registerRankBtn.disabled = false;
+      nicknameInput.disabled = false;
+      registerRankBtn.textContent = "기록 등록하기";
+      setRankStatus("");
+
+      slime.x = width / 2;
+      slime.y = height * 0.65;
+      slime.vx = 0;
+      slime.vy = 0;
+      slime.stretchX = 1;
+      slime.stretchY = 1;
+      slime.targetStretchX = 1;
+      slime.targetStretchY = 1;
+      slime.isDragging = false;
+      clampSlimePosition();
+
+      spawnItem("star");
+      spawnItem("bomb");
+
+      updateHUD();
+    }
+
+    function updateHUD() {
+      lives = Math.min(MAX_LIVES, Math.max(0, lives));
+      scoreDisplay.textContent = `⭐ ${score}`;
+      timeDisplay.textContent = `⏱️ ${formatTime(remainingMs)}`;
+      livesDisplay.textContent = lives > 0 ? "❤️".repeat(lives) : "🖤";
+    }
+
+    function startGame() {
+      resetGame();
+      gameState = "playing";
+      startScreen.classList.add("hidden");
+      gameOverScreen.classList.add("hidden");
+      hud.classList.remove("hidden");
+      bottomControls.classList.remove("hidden");
+    }
+
+    function triggerGameOver(reasonType) {
+      gameState = "gameover";
+      hud.classList.add("hidden");
+      bottomControls.classList.add("hidden");
+      finalScoreText.textContent = `최종 점수: ${score}점`;
+
+      if (reasonType === "time") {
+        gameOverTitle.textContent = "3분 완료!";
+        gameOverReason.textContent = "제한 시간이 모두 지났어요. 정말 잘했어요!";
+      } else {
+        gameOverTitle.textContent = "게임 오버!";
+        gameOverReason.textContent = "폭탄에 닿아 목숨이 모두 줄어들었어요.";
+      }
+
+      gameOverScreen.classList.remove("hidden");
+      loadAndShowRanking();
+    }
+
+    function popSlime() {
+      if (gameState !== "playing") return;
+
+      playASMRSound("pop");
+      slime.targetStretchX = 1.35;
+      slime.targetStretchY = 0.72;
+
+      const rgb = getCurrentPalette().bubbleRgb;
+      for (let i = 0; i < 10; i++) {
+        const angle = (Math.PI * 2 * i) / 10 + Math.random() * 0.3;
+        const speed = 2.6 + Math.random() * 5.2;
+        bubbles.push({
+          x: slime.x,
+          y: slime.y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 1.5,
+          r: 4 + Math.random() * 6,
+          alpha: 1,
+          hue: rgb
+        });
+      }
+
+      let clearedBomb = false;
+      for (let i = fallingItems.length - 1; i >= 0; i--) {
+        const item = fallingItems[i];
+        const dx = item.x - slime.x;
+        const dy = item.y - slime.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist < 130) {
+          if (item.kind === "bomb") {
+            fallingItems.splice(i, 1);
+            clearedBomb = true;
+            score += 5;
+            floatingTexts.push({
+              x: item.x,
+              y: item.y,
+              text: "뽁! +5",
+              color: "#8cf7ff",
+              life: 1
+            });
+          } else if (item.kind === "star" || item.kind === "potion") {
+            item.x -= dx * 0.25;
+            item.y -= dy * 0.25;
+          }
+        }
+      }
+
+      if (!clearedBomb) {
+        score += 1;
+        floatingTexts.push({
+          x: slime.x,
+          y: slime.y - 45,
+          text: "말랑 +1",
+          color: "#ffd6fa",
+          life: 0.85
+        });
+      }
+      updateHUD();
+    }
+
+    // =========================================================================
+    // 5. 떨어지는 아이템 생성
+    // =========================================================================
+    function spawnItem(forcedKind) {
+      const margin = 46;
+      const x = margin + Math.random() * Math.max(40, width - margin * 2);
+
+      if (forcedKind === "potion") {
+        fallingItems.push({
+          kind: "potion",
+          emoji: "🧪",
+          points: 0,
+          x,
+          y: -28,
+          size: 44,
+          vy: 3.6 + Math.min(difficulty * 0.35, 2.2),
+          swayPhase: Math.random() * Math.PI * 2,
+          swayAmp: 1.3,
+          glowColor: "rgba(123, 242, 194, 0.42)",
+          ringColor: "#7bf2c2"
+        });
+        floatingTexts.push({
+          x,
+          y: 78,
+          text: "물약 등장! (최대 목숨 4개) 🧪",
+          color: "#7bf2c2",
+          life: 1.25
+        });
+        return;
+      }
+
+      if (forcedKind === "bomb") {
+        fallingItems.push({
+          kind: "bomb",
+          emoji: "💣",
+          points: 0,
+          x,
+          y: -28,
+          size: 42,
+          vy: 3.8 + Math.min(difficulty * 0.4, 2.5),
+          swayPhase: Math.random() * Math.PI * 2,
+          swayAmp: 1.2,
+          glowColor: "rgba(255, 82, 119, 0.42)",
+          ringColor: "#ff6b8b"
+        });
+        return;
+      }
+
+      if (forcedKind === "star") {
+        fallingItems.push({
+          kind: "star",
+          emoji: "⭐",
+          points: STAR_POINTS,
+          x,
+          y: -28,
+          size: 44,
+          vy: 3.5 + Math.min(difficulty * 0.35, 2.2),
+          swayPhase: Math.random() * Math.PI * 2,
+          swayAmp: 1.1,
+          glowColor: "rgba(255, 228, 122, 0.45)",
+          ringColor: "#ffe47a"
+        });
+        return;
+      }
+
+      const roll = Math.random();
+      let kind = "star";
+      let emoji = "⭐";
+      let points = STAR_POINTS;
+      let size = 42;
+      let glowColor = "rgba(255, 228, 122, 0.45)";
+      let ringColor = "#ffe47a";
+
+      if (roll < 0.34) {
+        kind = "bomb";
+        emoji = "💣";
+        points = 0;
+        size = 42;
+        glowColor = "rgba(255, 82, 119, 0.42)";
+        ringColor = "#ff6b8b";
+      } else if (roll < 0.56) {
+        kind = "star";
+        emoji = "🌟";
+        points = STAR_POINTS;
+        size = 44;
+        glowColor = "rgba(255, 240, 140, 0.5)";
+        ringColor = "#fff078";
+      }
+
+      const baseSpeed = 3.5 + Math.min(difficulty * 0.45, 4.2);
+      fallingItems.push({
+        kind,
+        emoji,
+        points,
+        x,
+        y: -28,
+        size,
+        vy: baseSpeed + Math.random() * 1.6,
+        swayPhase: Math.random() * Math.PI * 2,
+        swayAmp: 0.9 + Math.random() * 1.2,
+        glowColor,
+        ringColor
+      });
+    }
+
+    // =========================================================================
+    // 6. 터치 & 마우스 입력 처리 (상하좌우 자유 이동)
+    // =========================================================================
+    function getPointerPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = e.touches && e.touches.length > 0 ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches && e.touches.length > 0 ? e.touches[0].clientY : e.clientY;
+      return {
+        x: clientX - rect.left,
+        y: clientY - rect.top
+      };
+    }
+
+    function handlePointerDown(e) {
+      if (gameState !== "playing") return;
+      const pos = getPointerPos(e);
+      const dist = Math.hypot(pos.x - slime.x, pos.y - slime.y);
+
+      if (dist < 105) {
+        slime.isDragging = true;
+        slime.dragOffsetX = slime.x - pos.x;
+        slime.dragOffsetY = slime.y - pos.y;
+        slime.targetStretchX = 1.22;
+        slime.targetStretchY = 0.82;
+        playASMRSound("pop");
+      } else {
+        slime.x = pos.x;
+        slime.y = pos.y;
+        clampSlimePosition();
+        slime.isDragging = true;
+        slime.dragOffsetX = 0;
+        slime.dragOffsetY = 0;
+        slime.targetStretchX = 1.16;
+        slime.targetStretchY = 0.86;
+      }
+    }
+
+    function handlePointerMove(e) {
+      if (gameState !== "playing" || !slime.isDragging) return;
+      const pos = getPointerPos(e);
+      const prevX = slime.x;
+      const prevY = slime.y;
+
+      slime.x = pos.x + slime.dragOffsetX;
+      slime.y = pos.y + slime.dragOffsetY;
+      clampSlimePosition();
+
+      const dx = slime.x - prevX;
+      const dy = slime.y - prevY;
+      const speed = Math.hypot(dx, dy);
+
+      if (speed > 1.5) {
+        slime.targetStretchX = Math.min(1.25, 1 + speed * 0.015);
+        slime.targetStretchY = Math.max(0.78, 1 - speed * 0.012);
+      }
+    }
+
+    function handlePointerUp() {
+      if (!slime.isDragging) return;
+      slime.isDragging = false;
+      slime.targetStretchX = 1.08;
+      slime.targetStretchY = 0.92;
+    }
+
+    canvas.addEventListener("mousedown", handlePointerDown);
+    window.addEventListener("mousemove", handlePointerMove);
+    window.addEventListener("mouseup", handlePointerUp);
+
+    canvas.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      handlePointerDown(e);
+    }, { passive: false });
+    window.addEventListener("touchmove", (e) => {
+      if (slime.isDragging) e.preventDefault();
+      handlePointerMove(e);
+    }, { passive: false });
+    window.addEventListener("touchend", handlePointerUp);
+    window.addEventListener("touchcancel", handlePointerUp);
+
+    // =========================================================================
+    // 7. 버튼 및 키보드 조작 바인딩
+    // =========================================================================
+    function bindHoldButton(btn, propName) {
+      const press = (e) => {
+        e.preventDefault();
+        slime[propName] = true;
+      };
+      const release = (e) => {
+        e.preventDefault();
+        slime[propName] = false;
+      };
+
+      btn.addEventListener("mousedown", press);
+      btn.addEventListener("mouseup", release);
+      btn.addEventListener("mouseleave", release);
+      btn.addEventListener("touchstart", press, { passive: false });
+      btn.addEventListener("touchend", release, { passive: false });
+      btn.addEventListener("touchcancel", release, { passive: false });
+    }
+
+    bindHoldButton(leftBtn, "moveLeft");
+    bindHoldButton(rightBtn, "moveRight");
+    bindHoldButton(upBtn, "moveUp");
+    bindHoldButton(downBtn, "moveDown");
+
+    popBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      popSlime();
+    });
+
+    colorBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      cycleSlimeColor();
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (document.activeElement === nicknameInput) return;
+
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") slime.moveLeft = true;
+      if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") slime.moveRight = true;
+      if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") slime.moveUp = true;
+      if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") slime.moveDown = true;
+      if (e.key === " " || e.key === "Enter") {
+        if (gameState === "playing") {
+          e.preventDefault();
+          popSlime();
+        }
+      }
+      if (e.key === "c" || e.key === "C") {
+        cycleSlimeColor();
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") slime.moveLeft = false;
+      if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") slime.moveRight = false;
+      if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") slime.moveUp = false;
+      if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") slime.moveDown = false;
+    });
+
+    startBtn.addEventListener("click", startGame);
+    restartBtn.addEventListener("click", startGame);
+    window.addEventListener("resize", resizeCanvas);
+
+    // =========================================================================
+    // 8. 물리 업데이트 & 충돌 판정
+    // =========================================================================
+    function updateGame(now) {
+      const dtMs = Math.min(100, Math.max(0, now - lastFrameTime));
+      lastFrameTime = now;
+      const step = dtMs / (1000 / 60);
+
+      slime.wavePhase += 0.08 * step;
+      slime.stretchX += (slime.targetStretchX - slime.stretchX) * 0.18 * step;
+      slime.stretchY += (slime.targetStretchY - slime.stretchY) * 0.18 * step;
+      slime.targetStretchX += (1 - slime.targetStretchX) * 0.12 * step;
+      slime.targetStretchY += (1 - slime.targetStretchY) * 0.12 * step;
+
+      if (screenShake > 0) {
+        screenShake = Math.max(0, screenShake - 0.6 * step);
+      }
+
+      if (gameState === "playing") {
+        remainingMs = Math.max(0, remainingMs - dtMs);
+        const elapsedMs = GAME_DURATION_MS - remainingMs;
+        difficulty = 1.2 + (elapsedMs / 1000) * 0.025;
+
+        // 30초마다 물약 등장
+        while (remainingMs <= nextPotionAtMs && nextPotionAtMs > 0) {
+          spawnItem("potion");
+          nextPotionAtMs -= POTION_INTERVAL_MS;
+        }
+
+        // 버튼/키보드 상하좌우 이동
+        const moveSpeed = 6.8 * step;
+        let dxInput = 0;
+        let dyInput = 0;
+        if (slime.moveLeft) dxInput -= 1;
+        if (slime.moveRight) dxInput += 1;
+        if (slime.moveUp) dyInput -= 1;
+        if (slime.moveDown) dyInput += 1;
+
+        if (dxInput !== 0 || dyInput !== 0) {
+          const len = Math.hypot(dxInput, dyInput);
+          slime.x += (dxInput / len) * moveSpeed;
+          slime.y += (dyInput / len) * moveSpeed;
+          slime.targetStretchX = 1.12;
+          slime.targetStretchY = 0.9;
+          clampSlimePosition();
+        }
+
+        // 낙하 아이템 생성 간격
+        spawnTimer -= step;
+        const spawnInterval = Math.max(18, 42 - difficulty * 4.2);
+        if (spawnTimer <= 0) {
+          spawnItem();
+          spawnTimer = spawnInterval;
+        }
+
+        // 아이템 이동 및 슬라임 충돌 판정
+        const hitRadius = slime.baseRadius * 0.92;
+        for (let i = fallingItems.length - 1; i >= 0; i--) {
+          const item = fallingItems[i];
+          item.y += item.vy * step;
+          item.swayPhase += 0.05 * step;
+          item.x += Math.sin(item.swayPhase) * item.swayAmp * 0.35 * step;
+          item.x = Math.min(Math.max(item.x, 30), Math.max(30, width - 30));
+
+          const dist = Math.hypot(item.x - slime.x, item.y - slime.y);
+          const itemHitRadius = item.size * 0.48;
+
+          if (dist < hitRadius + itemHitRadius) {
+            if (item.kind === "star") {
+              // 별(⭐, 🌟)에 닿아도 목숨은 늘어나지 않고 점수만 증가
+              score += item.points;
+              playASMRSound("star");
+              slime.targetStretchX = 1.22;
+              slime.targetStretchY = 0.82;
+              floatingTexts.push({
+                x: item.x,
+                y: item.y - 12,
+                text: `+${item.points}점!`,
+                color: "#ffe47a",
+                life: 1
+              });
+              const rgb = getCurrentPalette().bubbleRgb;
+              for (let b = 0; b < 6; b++) {
+                const a = (Math.PI * 2 * b) / 6;
+                bubbles.push({
+                  x: item.x,
+                  y: item.y,
+                  vx: Math.cos(a) * 3.2,
+                  vy: Math.sin(a) * 3.2 - 1,
+                  r: 3.5 + Math.random() * 4,
+                  alpha: 1,
+                  hue: rgb
+                });
+              }
+            } else if (item.kind === "potion") {
+              playASMRSound("potion");
+              slime.targetStretchX = 1.26;
+              slime.targetStretchY = 0.78;
+              if (lives < MAX_LIVES) {
+                lives = Math.min(MAX_LIVES, lives + 1);
+                floatingTexts.push({
+                  x: item.x,
+                  y: item.y - 14,
+                  text: "목숨 +1 ❤️",
+                  color: "#7bf2c2",
+                  life: 1.15
+                });
+              } else {
+                score += 150;
+                floatingTexts.push({
+                  x: item.x,
+                  y: item.y - 14,
+                  text: "최대 목숨(4개)! +150점",
+                  color: "#8cf7ff",
+                  life: 1.15
+                });
+              }
+            } else if (item.kind === "bomb") {
+              lives = Math.max(0, lives - 1);
+              screenShake = 10;
+              playASMRSound("bomb");
+              slime.targetStretchX = 0.76;
+              slime.targetStretchY = 1.26;
+              floatingTexts.push({
+                x: item.x,
+                y: item.y - 14,
+                text: "펑! -1 ❤️",
+                color: "#ff7597",
+                life: 1.1
+              });
+            }
+
+            fallingItems.splice(i, 1);
+            updateHUD();
+
+            if (lives <= 0) {
+              triggerGameOver("lives");
+              break;
+            }
+            continue;
+          }
+
+          if (item.y - item.size > height + 20) {
+            fallingItems.splice(i, 1);
+          }
+        }
+
+        if (gameState === "playing") {
+          updateHUD();
+          if (remainingMs <= 0) {
+            triggerGameOver("time");
+          }
+        }
+      }
+
+      // 기포 파티클 업데이트
+      for (let i = bubbles.length - 1; i >= 0; i--) {
+        const b = bubbles[i];
+        b.x += b.vx * step;
+        b.y += b.vy * step;
+        b.vy -= 0.04 * step;
+        b.alpha -= 0.025 * step;
+        if (b.alpha <= 0) {
+          bubbles.splice(i, 1);
+        }
+      }
+
+      // 플로팅 텍스트 업데이트
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y -= 1.15 * step;
+        ft.life -= 0.022 * step;
+        if (ft.life <= 0) {
+          floatingTexts.splice(i, 1);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 9. 캔버스 렌더링
+    // =========================================================================
+    function drawBackground() {
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+      bgGrad.addColorStop(0, "#241942");
+      bgGrad.addColorStop(0.55, "#3a2366");
+      bgGrad.addColorStop(1, "#1d1633");
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, width, height);
+
+      ctx.save();
+      ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+      const starCoords = [
+        [0.14, 0.18, 2.2],
+        [0.82, 0.15, 1.8],
+        [0.26, 0.34, 1.5],
+        [0.74, 0.38, 2.4],
+        [0.5, 0.24, 1.6],
+        [0.12, 0.56, 1.7],
+        [0.88, 0.52, 2.0]
+      ];
+      for (const [rx, ry, rad] of starCoords) {
+        const pulse = 0.7 + 0.3 * Math.sin(slime.wavePhase * 0.7 + rx * 10);
+        ctx.beginPath();
+        ctx.arc(width * rx, height * ry, rad * pulse, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawSlime() {
+      const palette = getCurrentPalette();
+      ctx.save();
+      ctx.translate(slime.x, slime.y);
+      ctx.scale(slime.stretchX, slime.stretchY);
+
+      ctx.save();
+      ctx.translate(0, slime.baseRadius * 0.92);
+      ctx.fillStyle = "rgba(0, 0, 0, 0.25)";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, slime.baseRadius * 0.85, slime.baseRadius * 0.24, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.beginPath();
+      const segments = 36;
+      for (let i = 0; i <= segments; i++) {
+        const angle = (Math.PI * 2 * i) / segments;
+        const wobble =
+          Math.sin(angle * 3 + slime.wavePhase) * 2.2 +
+          Math.cos(angle * 2 - slime.wavePhase * 0.8) * 1.6;
+        const r = slime.baseRadius + wobble;
+        const px = Math.cos(angle) * r;
+        const py = Math.sin(angle) * r * 0.92;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+
+      const slimeGrad = ctx.createRadialGradient(
+        -slime.baseRadius * 0.3,
+        -slime.baseRadius * 0.35,
+        6,
+        0,
+        0,
+        slime.baseRadius * 1.15
+      );
+      slimeGrad.addColorStop(0, palette.light);
+      slimeGrad.addColorStop(0.55, palette.mid);
+      slimeGrad.addColorStop(1, palette.dark);
+
+      ctx.fillStyle = slimeGrad;
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(255, 255, 255, 0.52)";
+      ctx.beginPath();
+      ctx.ellipse(-15, -18, 12, 6.5, -0.55, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(-5, -26, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#24163d";
+      ctx.beginPath();
+      ctx.arc(-13, 2, 4.2, 0, Math.PI * 2);
+      ctx.arc(13, 2, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(-14.3, 0.6, 1.5, 0, Math.PI * 2);
+      ctx.arc(11.7, 0.6, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "rgba(255, 120, 175, 0.45)";
+      ctx.beginPath();
+      ctx.ellipse(-20, 9, 5.5, 3, 0, 0, Math.PI * 2);
+      ctx.ellipse(20, 9, 5.5, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#24163d";
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(0, 5, 5.5, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawFallingItems() {
+      for (const item of fallingItems) {
+        ctx.save();
+        ctx.translate(item.x, item.y);
+
+        ctx.fillStyle = item.glowColor;
+        ctx.beginPath();
+        ctx.arc(0, 0, item.size * 0.62, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = item.ringColor;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(0, 0, item.size * 0.52, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.font = `${item.size}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(item.emoji, 0, 1);
+
+        ctx.restore();
+      }
+    }
+
+    function drawBubblesAndTexts() {
+      for (const b of bubbles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, b.alpha);
+        ctx.fillStyle = `rgba(${b.hue}, 0.35)`;
+        ctx.strokeStyle = `rgba(${b.hue}, 0.9)`;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      for (const ft of floatingTexts) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, ft.life));
+        ctx.font = '800 16px -apple-system, BlinkMacSystemFont, "Noto Sans KR", sans-serif';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#140e24";
+        ctx.fillText(ft.text, ft.x + 1.5, ft.y + 1.5);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      }
+    }
+
+    function renderLoop(now) {
+      updateGame(now);
+
+      ctx.save();
+      if (screenShake > 0) {
+        const sx = (Math.random() - 0.5) * screenShake;
+        const sy = (Math.random() - 0.5) * screenShake;
+        ctx.translate(sx, sy);
+      }
+
+      drawBackground();
+      drawFallingItems();
+      drawSlime();
+      drawBubblesAndTexts();
+      ctx.restore();
+
+      requestAnimationFrame(renderLoop);
+    }
+
+    // =========================================================================
+    // 10. 초기 실행
+    // =========================================================================
+    resizeCanvas();
+    updateColorButtonText();
+    resetGame();
+    requestAnimationFrame(renderLoop);
+  </script>
+</body>
+</html>

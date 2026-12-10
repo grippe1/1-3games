@@ -1,0 +1,1403 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>슈퍼 펭귄 20단계 지옥 러시 - 코우미의 웹 게임</title>
+  <style>
+    /* 기본 박스 모델 및 텍스트 선택 방지 */
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background: #070b14;
+      color: #f8fafc;
+      font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 8px;
+      overflow-x: hidden;
+    }
+
+    /* 전체 게임 컨테이너 */
+    .game-shell {
+      width: 100%;
+      max-width: 580px;
+      background: #111827;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 18px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      position: relative;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+    }
+
+    /* 충돌 시 화면 흔들림 효과 */
+    .game-shell.shake {
+      animation: hitShake 0.22s ease-in-out;
+    }
+
+    @keyframes hitShake {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-8px, 4px); }
+      40% { transform: translate(8px, -4px); }
+      60% { transform: translate(-6px, -3px); }
+      80% { transform: translate(6px, 3px); }
+    }
+
+    /* 상단 상태바 (점수, 단계, 별, 목숨, 시점) */
+    .hud {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      background: #090d16;
+      border-radius: 12px;
+      padding: 8px;
+      text-align: center;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .hud-label {
+      font-size: 10px;
+      color: #94a3b8;
+    }
+
+    .hud-val {
+      font-size: 15px;
+      font-weight: 800;
+      margin-top: 2px;
+    }
+
+    .c-score { color: #38bdf8; }
+    .c-stage { color: #fb7185; }
+    .c-star { color: #facc15; }
+    .c-life { color: #f43f5e; }
+    .c-view { color: #4ade80; }
+
+    /* 조작 안내 바 */
+    .guide-bar {
+      font-size: 11.5px;
+      color: #cbd5e1;
+      background: rgba(255, 255, 255, 0.05);
+      padding: 6px 10px;
+      border-radius: 10px;
+      text-align: center;
+      line-height: 1.4;
+    }
+
+    /* 게임 무대 영역 (마우스/터치 방향조절 전용) */
+    .stage-box {
+      position: relative;
+      width: 100%;
+      height: 380px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 2px solid rgba(251, 113, 133, 0.45);
+      background: #050811;
+      cursor: ew-resize;
+      touch-action: none;
+    }
+
+    @media (max-height: 640px) and (orientation: landscape) {
+      .stage-box {
+        height: 245px;
+      }
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .control-row {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    .btn-ctrl {
+      height: 46px;
+      border: none;
+      border-radius: 12px;
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #fff;
+      cursor: pointer;
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45);
+      touch-action: manipulation;
+    }
+
+    .btn-ctrl:active {
+      transform: translateY(2px);
+      filter: brightness(1.2);
+    }
+
+    .btn-view { background: #7c3aed; }
+
+    .shop-bar {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .btn-shop {
+      background: rgba(250, 204, 21, 0.14);
+      border: 1px solid rgba(250, 204, 21, 0.45);
+      color: #fde047;
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    /* 시작 / 상점 / 게임오버 오버레이 */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(6, 10, 20, 0.94);
+      backdrop-filter: blur(5px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 14px 16px;
+      text-align: center;
+      z-index: 10;
+      overflow-y: auto;
+      cursor: default;
+      touch-action: manipulation;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .badge {
+      background: rgba(251, 113, 133, 0.2);
+      color: #fda4af;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+
+    .overlay h1, .overlay h2 {
+      margin: 0 0 6px;
+      font-size: 21px;
+    }
+
+    .overlay p {
+      margin: 0 0 10px;
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.45;
+      max-width: 450px;
+    }
+
+    /* 처음 화면 핵심 규칙 안내 박스 */
+    .info-guide-box {
+      width: 100%;
+      max-width: 450px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 9px 11px;
+      margin-bottom: 12px;
+      text-align: left;
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: #e2e8f0;
+    }
+
+    .info-guide-row {
+      margin-bottom: 4px;
+    }
+
+    .info-guide-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .tag-danger { color: #fb7185; font-weight: 800; }
+    .tag-coin { color: #38bdf8; font-weight: 800; }
+    .tag-star { color: #facc15; font-weight: 800; }
+
+    .btn-main {
+      background: linear-gradient(135deg, #fb7185, #f97316);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 11px 22px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .btn-main:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* 상점 패널 */
+    .shop-panel {
+      width: 100%;
+      max-width: 440px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 10px;
+      margin-bottom: 10px;
+      text-align: left;
+    }
+
+    .shop-section-title {
+      font-size: 12px;
+      font-weight: 800;
+      color: #facc15;
+      margin: 4px 0 6px;
+    }
+
+    .shop-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+
+    .shop-item {
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 8px;
+      padding: 6px 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      gap: 4px;
+    }
+
+    .shop-buy-btn {
+      background: #38bdf8;
+      color: #082f49;
+      border: none;
+      border-radius: 6px;
+      padding: 4px 7px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .shop-buy-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .shop-buy-btn.equipped {
+      background: #4ade80;
+      color: #052e16;
+    }
+
+    .result-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 8px;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .result-row span {
+      background: rgba(255, 255, 255, 0.08);
+      padding: 5px 10px;
+      border-radius: 8px;
+    }
+
+    .rank-form {
+      display: flex;
+      gap: 6px;
+      width: 100%;
+      max-width: 340px;
+      margin-bottom: 6px;
+    }
+
+    .nick-input {
+      flex: 1;
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: #0b1120;
+      color: #fff;
+      font-size: 13px;
+      outline: none;
+    }
+
+    .status-txt {
+      min-height: 16px;
+      font-size: 11.5px;
+      color: #facc15;
+      margin-bottom: 6px;
+    }
+
+    .rank-box {
+      width: 100%;
+      max-width: 340px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      text-align: left;
+    }
+
+    .rank-title {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #facc15;
+      text-align: center;
+      margin-bottom: 6px;
+    }
+
+    .rank-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .rank-item {
+      display: flex;
+      justify-content: space-between;
+      background: rgba(0, 0, 0, 0.3);
+      padding: 5px 8px;
+      border-radius: 7px;
+      font-size: 12.5px;
+    }
+
+    .rank-name {
+      font-weight: 700;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 160px;
+    }
+
+    .rank-score {
+      font-weight: 800;
+      color: #38bdf8;
+    }
+
+    .btn-sub {
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 10px;
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-shell" id="gameShell">
+    <!-- 상단 HUD -->
+    <div class="hud">
+      <div>
+        <div class="hud-label">SCORE</div>
+        <div class="hud-val c-score" id="hudScore">0</div>
+      </div>
+      <div>
+        <div class="hud-label">STAGE (1~20)</div>
+        <div class="hud-val c-stage" id="hudStage">1/20</div>
+      </div>
+      <div>
+        <div class="hud-label">STAR (★)</div>
+        <div class="hud-val c-star" id="hudStar">0</div>
+      </div>
+      <div>
+        <div class="hud-label">LIVES</div>
+        <div class="hud-val c-life" id="hudLife">♥♥♥</div>
+      </div>
+      <div>
+        <div class="hud-label">VIEW</div>
+        <div class="hud-val c-view" id="hudView">1인칭</div>
+      </div>
+    </div>
+
+    <!-- 조작 안내 -->
+    <div class="guide-bar">
+      <strong>방향조절(마우스/터치):</strong> 화면 좌우 드래그 또는 터치/클릭 &nbsp;|&nbsp;
+      <strong>시점 전환:</strong> <code>V</code> 또는 시점 버튼
+    </div>
+
+    <!-- 캔버스 무대 -->
+    <div class="stage-box" id="stageBox">
+      <canvas id="gameCanvas" width="540" height="380"></canvas>
+
+      <!-- 시작 화면 -->
+      <div class="overlay" id="startScreen">
+        <span class="badge">HELL DIFFICULTY • 20 STAGES • 1P & 2P VIEW</span>
+        <h1>슈퍼 펭귄 20단계 지옥 러시</h1>
+        <p>
+          <strong>1단계부터 지옥 난이도!</strong> 마우스나 터치로 좌우 방향만 조절하며 20단계까지 질주하세요.
+          진행할수록 빨라지고 배경이 <strong>남극 → 숲속</strong>으로 바뀝니다.
+        </p>
+
+        <div class="info-guide-box">
+          <div class="info-guide-row">
+            <span class="tag-danger">❌ 피해야 하는 것:</span> 고드름, 얼음바위, 회전톱, 공중 장애물에 닿으면 목숨(♥)이 줄어듭니다. 좌우 이동으로 피하세요!
+          </div>
+          <div class="info-guide-row">
+            <span class="tag-coin">💰 돈(코인):</span> 반짝이는 코인을 먹으면 점수가 크게 오릅니다.
+          </div>
+          <div class="info-guide-row">
+            <span class="tag-star">⭐ 별(★):</span> 별(★)을 모으면 상점에서 <strong>캐릭터</strong>와 <strong>펫</strong>을 살 수 있습니다.
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;">
+          <button class="btn-main" id="startBtn">지옥 1단계 시작</button>
+          <button class="btn-sub" id="openShopFromStartBtn">★ 캐릭터/펫 상점</button>
+        </div>
+      </div>
+
+      <!-- 상점 화면 -->
+      <div class="overlay hidden" id="shopScreen">
+        <span class="badge">STAR SHOP • 보유 별: <span id="shopStarCount">0</span> ★</span>
+        <h2>캐릭터 & 펫 상점</h2>
+        <div class="shop-panel">
+          <div class="shop-section-title">🐧 펭귄 캐릭터 (별 소비)</div>
+          <div class="shop-grid" id="charShopGrid"></div>
+
+          <div class="shop-section-title" style="margin-top: 10px;">🐾 동행 펫 (별 소비)</div>
+          <div class="shop-grid" id="petShopGrid"></div>
+        </div>
+        <div style="display: flex; gap: 8px;">
+          <button class="btn-main" id="closeShopBtn">돌아가기</button>
+        </div>
+      </div>
+
+      <!-- 게임 오버 화면 -->
+      <div class="overlay hidden" id="gameOverScreen">
+        <span class="badge">GAME OVER</span>
+        <h2 id="gameOverTitle">지옥 레이스 종료!</h2>
+        <div class="result-row">
+          <span>점수: <strong id="finalScore">0</strong></span>
+          <span>도달: <strong id="finalStage">1단계</strong></span>
+          <span>별: <strong id="finalStar">0</strong></span>
+        </div>
+
+        <div class="rank-form">
+          <input
+            type="text"
+            id="nicknameInput"
+            class="nick-input"
+            maxlength="6"
+            placeholder="닉네임 (2~6자)"
+            autocomplete="off"
+          />
+          <button class="btn-main" id="saveRankBtn" style="padding: 9px 12px; font-size: 12.5px;">
+            기록 등록하기
+          </button>
+        </div>
+        <div class="status-txt" id="rankStatusMsg"></div>
+
+        <div class="rank-box">
+          <div class="rank-title">🏆 실시간 TOP 3 랭킹</div>
+          <ul class="rank-list" id="rankList">
+            <li class="rank-item"><span>랭킹을 불러오는 중...</span></li>
+          </ul>
+        </div>
+
+        <div style="display: flex; gap: 8px;">
+          <button class="btn-sub" id="openShopFromOverBtn">★ 상점</button>
+          <button class="btn-main" id="restartBtn">다시 도전</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 시점 전환 버튼 -->
+    <div class="control-row">
+      <button class="btn-ctrl btn-view" id="viewBtn" type="button">👁 1인칭 / 2인칭 시점 전환 (V)</button>
+    </div>
+
+    <!-- 상점 버튼 -->
+    <div class="shop-bar">
+      <button class="btn-shop" id="openShopBarBtn" type="button">★ 캐릭터 & 펫 상점 열기</button>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. 고정된 고유 랭킹 방 ID & Firebase Realtime Database REST API 설정
+          - Date.now(), Math.random()을 사용하지 않고 코드에 고정
+       ========================================================================= */
+    const GAME_ROOM_ID = "super_penguin_hell_20st_f4n8q1";
+    const FIREBASE_DB_URL = "https://top3-278a0-default-rtdb.firebaseio.com";
+    const RANKING_ENDPOINT = `${FIREBASE_DB_URL}/${GAME_ROOM_ID}/top3.json`;
+
+    const MAX_STAGES = 20;
+    const MAX_LIVES = 3;
+
+    // 별(★)로 구매 가능한 캐릭터 목록
+    const CHARACTERS = [
+      { id: "classic", name: "기본 펭귄", price: 0, body: "#1e293b", belly: "#f8fafc", scarf: "#ef4444" },
+      { id: "gold", name: "황금 펭귄", price: 15, body: "#78350f", belly: "#fde047", scarf: "#f59e0b" },
+      { id: "cyber", name: "네온 펭귄", price: 30, body: "#0f172a", belly: "#38bdf8", scarf: "#e879f9" },
+      { id: "inferno", name: "지옥 펭귄", price: 50, body: "#450a0a", belly: "#fca5a5", scarf: "#fb7185" }
+    ];
+
+    // 별(★)로 구매 가능한 펫 목록
+    const PETS = [
+      { id: "none", name: "펫 없음", price: 0, color: "transparent", bonus: 0 },
+      { id: "puffle", name: "눈뭉치 펫", price: 12, color: "#bae6fd", bonus: 10 },
+      { id: "fox", name: "숲여우 펫", price: 25, color: "#fb923c", bonus: 25 },
+      { id: "dragon", name: "불꽃드래곤", price: 45, color: "#f43f5e", bonus: 45 }
+    ];
+
+    // DOM 참조
+    const gameShell = document.getElementById("gameShell");
+    const stageBox = document.getElementById("stageBox");
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const hudScore = document.getElementById("hudScore");
+    const hudStage = document.getElementById("hudStage");
+    const hudStar = document.getElementById("hudStar");
+    const hudLife = document.getElementById("hudLife");
+    const hudView = document.getElementById("hudView");
+
+    const startScreen = document.getElementById("startScreen");
+    const shopScreen = document.getElementById("shopScreen");
+    const gameOverScreen = document.getElementById("gameOverScreen");
+
+    const startBtn = document.getElementById("startBtn");
+    const restartBtn = document.getElementById("restartBtn");
+    const openShopFromStartBtn = document.getElementById("openShopFromStartBtn");
+    const openShopFromOverBtn = document.getElementById("openShopFromOverBtn");
+    const openShopBarBtn = document.getElementById("openShopBarBtn");
+    const closeShopBtn = document.getElementById("closeShopBtn");
+
+    const viewBtn = document.getElementById("viewBtn");
+
+    const shopStarCount = document.getElementById("shopStarCount");
+    const charShopGrid = document.getElementById("charShopGrid");
+    const petShopGrid = document.getElementById("petShopGrid");
+
+    const finalScoreEl = document.getElementById("finalScore");
+    const finalStageEl = document.getElementById("finalStage");
+    const finalStarEl = document.getElementById("finalStar");
+    const gameOverTitle = document.getElementById("gameOverTitle");
+
+    const nicknameInput = document.getElementById("nicknameInput");
+    const saveRankBtn = document.getElementById("saveRankBtn");
+    const rankStatusMsg = document.getElementById("rankStatusMsg");
+    const rankListEl = document.getElementById("rankList");
+
+    // 효과음 (Web Audio API)
+    let audioCtx = null;
+    function beep(freq, dur = 0.07, type = "sine", vol = 0.1) {
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          audioCtx = new AC();
+        }
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + dur);
+      } catch (e) {}
+    }
+
+    /* =========================================================================
+       2. 게임 상태 및 상점 데이터
+       ========================================================================= */
+    let gameState = "START"; // "START" | "PLAYING" | "SHOP" | "GAMEOVER"
+    let prevStateBeforeShop = "START";
+
+    let score = 0;
+    let stage = 1;
+    let stageProgress = 0;
+    let stars = 0;
+    let lives = MAX_LIVES;
+    let viewMode = 1; // 1: 1인칭 시점, 2: 2인칭 시점
+
+    let ownedChars = ["classic"];
+    let equippedChar = "classic";
+    let ownedPets = ["none"];
+    let equippedPet = "none";
+
+    // 플레이어 가로 위치 (-1 ~ 1)
+    const player = {
+      targetX: 0,
+      visualX: 0,
+      invincible: 0,
+      anim: 0
+    };
+
+    let isPointerDown = false;
+
+    // 장애물 / 돈(코인) / 별(★) 엔티티
+    let entities = [];
+    let popups = [];
+    let spawnCooldown = 0;
+    let roadScroll = 0;
+    let lastTime = 0;
+    let rafId = null;
+    let isSavingRank = false;
+
+    function getStageSpeed(st) {
+      // 1단계부터 지옥 난이도(높은 기본 속도 + 단계마다 가속)
+      return 1.05 + (st - 1) * 0.135;
+    }
+
+    function getSpawnInterval(st) {
+      return Math.max(0.24, 0.62 - (st - 1) * 0.018);
+    }
+
+    function getPetBonusMultiplier() {
+      const pet = PETS.find((p) => p.id === equippedPet);
+      return pet ? 1 + pet.bonus / 100 : 1;
+    }
+
+    function updateHud() {
+      hudScore.textContent = Math.floor(score).toLocaleString();
+      hudStage.textContent = `${stage}/${MAX_STAGES}`;
+      hudStar.textContent = stars;
+      hudLife.textContent = "♥".repeat(Math.max(0, lives)) + "♡".repeat(Math.max(0, MAX_LIVES - lives));
+      hudView.textContent = viewMode === 1 ? "1인칭" : "2인칭";
+    }
+
+    function triggerShake() {
+      gameShell.classList.remove("shake");
+      void gameShell.offsetWidth;
+      gameShell.classList.add("shake");
+    }
+
+    function addPopup(text, color, x, y) {
+      popups.push({ text, color, x, y, alpha: 1 });
+    }
+
+    function toggleViewMode() {
+      viewMode = viewMode === 1 ? 2 : 1;
+      beep(viewMode === 1 ? 520 : 680, 0.08, "triangle", 0.1);
+      addPopup(viewMode === 1 ? "1인칭 시점!" : "2인칭 시점!", "#4ade80", canvas.width / 2, 120);
+      updateHud();
+    }
+
+    function steerByClientX(clientX) {
+      if (gameState !== "PLAYING") return;
+      const rect = stageBox.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      const ratio = (clientX - rect.left) / rect.width;
+      const clamped = Math.max(0, Math.min(1, ratio));
+      player.targetX = clamped * 2 - 1;
+    }
+
+    function spawnEntity() {
+      const lane = [-0.75, 0, 0.75][Math.floor(Math.random() * 3)];
+      const roll = Math.random();
+
+      if (roll < 0.22) {
+        entities.push({ type: "star", lane, depth: 1.0, hit: false });
+      } else if (roll < 0.44) {
+        entities.push({ type: "coin", lane, depth: 1.0, hit: false });
+      } else {
+        const kinds = ["icicle", "boulder", "saw", "drone"];
+        const kind = kinds[Math.floor(Math.random() * kinds.length)];
+        entities.push({ type: "obstacle", kind, lane, depth: 1.0, hit: false });
+      }
+
+      // 지옥 난이도: 1단계부터 2중 장애물 패턴 등장
+      const doubleChance = Math.min(0.68, 0.25 + stage * 0.022);
+      if (Math.random() < doubleChance) {
+        const candidates = [-0.75, 0, 0.75].filter((l) => Math.abs(l - lane) > 0.1);
+        const lane2 = candidates[Math.floor(Math.random() * candidates.length)];
+        const kind2 = ["icicle", "boulder", "saw"][Math.floor(Math.random() * 3)];
+        entities.push({ type: "obstacle", kind: kind2, lane: lane2, depth: 1.06, hit: false });
+      }
+    }
+
+    function startGame() {
+      score = 0;
+      stage = 1;
+      stageProgress = 0;
+      lives = MAX_LIVES;
+      viewMode = 1;
+
+      player.targetX = 0;
+      player.visualX = 0;
+      player.invincible = 0;
+      player.anim = 0;
+      isPointerDown = false;
+
+      entities = [];
+      popups = [];
+      spawnCooldown = 0.25;
+      roadScroll = 0;
+
+      isSavingRank = false;
+      saveRankBtn.disabled = false;
+      nicknameInput.disabled = false;
+      rankStatusMsg.textContent = "";
+
+      updateHud();
+      gameState = "PLAYING";
+      startScreen.classList.add("hidden");
+      shopScreen.classList.add("hidden");
+      gameOverScreen.classList.add("hidden");
+
+      beep(660, 0.12, "sawtooth", 0.11);
+      lastTime = performance.now();
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(gameLoop);
+    }
+
+    function endGame(clearedAll = false) {
+      gameState = "GAMEOVER";
+      isPointerDown = false;
+      if (rafId) cancelAnimationFrame(rafId);
+      triggerShake();
+      beep(clearedAll ? 880 : 165, 0.26, clearedAll ? "triangle" : "sawtooth", 0.13);
+
+      gameOverTitle.textContent = clearedAll ? "20단계 지옥 정복 완료!" : "지옥 레이스 종료!";
+      finalScoreEl.textContent = Math.floor(score).toLocaleString();
+      finalStageEl.textContent = `${stage}단계`;
+      finalStarEl.textContent = `${stars} ★`;
+      gameOverScreen.classList.remove("hidden");
+      loadRanking();
+    }
+
+    /* =========================================================================
+       3. 별(★) 상점 렌더링 및 구매 로직
+       ========================================================================= */
+    function openShop() {
+      prevStateBeforeShop = gameState === "SHOP" ? "START" : gameState;
+      gameState = "SHOP";
+      isPointerDown = false;
+      if (rafId) cancelAnimationFrame(rafId);
+      renderShop();
+      shopScreen.classList.remove("hidden");
+    }
+
+    function closeShop() {
+      shopScreen.classList.add("hidden");
+      if (prevStateBeforeShop === "PLAYING") {
+        gameState = "PLAYING";
+        lastTime = performance.now();
+        rafId = requestAnimationFrame(gameLoop);
+      } else {
+        gameState = prevStateBeforeShop;
+        draw();
+      }
+    }
+
+    function renderShop() {
+      shopStarCount.textContent = stars;
+      charShopGrid.innerHTML = "";
+      petShopGrid.innerHTML = "";
+
+      CHARACTERS.forEach((ch) => {
+        const owned = ownedChars.includes(ch.id);
+        const equipped = equippedChar === ch.id;
+        const div = document.createElement("div");
+        div.className = "shop-item";
+
+        const info = document.createElement("span");
+        info.textContent = `${ch.name} (${ch.price === 0 ? "기본" : ch.price + "★"})`;
+
+        const btn = document.createElement("button");
+        btn.className = "shop-buy-btn" + (equipped ? " equipped" : "");
+        if (equipped) {
+          btn.textContent = "장착중";
+        } else if (owned) {
+          btn.textContent = "장착";
+          btn.onclick = () => {
+            equippedChar = ch.id;
+            beep(580, 0.07, "sine", 0.1);
+            renderShop();
+          };
+        } else {
+          btn.textContent = "구매";
+          btn.disabled = stars < ch.price;
+          btn.onclick = () => {
+            if (stars >= ch.price) {
+              stars -= ch.price;
+              ownedChars.push(ch.id);
+              equippedChar = ch.id;
+              beep(780, 0.12, "triangle", 0.12);
+              updateHud();
+              renderShop();
+            }
+          };
+        }
+
+        div.appendChild(info);
+        div.appendChild(btn);
+        charShopGrid.appendChild(div);
+      });
+
+      PETS.forEach((pet) => {
+        const owned = ownedPets.includes(pet.id);
+        const equipped = equippedPet === pet.id;
+        const div = document.createElement("div");
+        div.className = "shop-item";
+
+        const info = document.createElement("span");
+        const bonusTxt = pet.bonus > 0 ? ` +${pet.bonus}%점수` : "";
+        info.textContent = `${pet.name}${bonusTxt} (${pet.price === 0 ? "기본" : pet.price + "★"})`;
+
+        const btn = document.createElement("button");
+        btn.className = "shop-buy-btn" + (equipped ? " equipped" : "");
+        if (equipped) {
+          btn.textContent = "동행중";
+        } else if (owned) {
+          btn.textContent = "선택";
+          btn.onclick = () => {
+            equippedPet = pet.id;
+            beep(580, 0.07, "sine", 0.1);
+            renderShop();
+          };
+        } else {
+          btn.textContent = "구매";
+          btn.disabled = stars < pet.price;
+          btn.onclick = () => {
+            if (stars >= pet.price) {
+              stars -= pet.price;
+              ownedPets.push(pet.id);
+              equippedPet = pet.id;
+              beep(780, 0.12, "triangle", 0.12);
+              updateHud();
+              renderShop();
+            }
+          };
+        }
+
+        div.appendChild(info);
+        div.appendChild(btn);
+        petShopGrid.appendChild(div);
+      });
+    }
+
+    /* =========================================================================
+       4. 업데이트 & 1인칭 / 2인칭 + 남극->숲속 배경 렌더링
+       ========================================================================= */
+    function update(dt) {
+      const speed = getStageSpeed(stage);
+      const bonusMul = getPetBonusMultiplier();
+
+      if (player.invincible > 0) {
+        player.invincible = Math.max(0, player.invincible - dt);
+      }
+
+      player.visualX += (player.targetX - player.visualX) * Math.min(1, dt * 18);
+      player.anim += dt * 14 * speed;
+      roadScroll = (roadScroll + dt * 2.2 * speed) % 1;
+
+      score += dt * 95 * speed * bonusMul;
+      stageProgress += dt * (11.5 + stage * 0.45);
+      if (stageProgress >= 100) {
+        stageProgress = 0;
+        if (stage < MAX_STAGES) {
+          stage += 1;
+          beep(740, 0.14, "triangle", 0.12);
+          const biomeLabel = stage <= 10 ? "남극" : "숲속";
+          addPopup(`STAGE ${stage} (${biomeLabel})!`, "#facc15", canvas.width / 2, 150);
+        } else {
+          endGame(true);
+          return;
+        }
+      }
+
+      spawnCooldown -= dt;
+      if (spawnCooldown <= 0) {
+        spawnEntity();
+        spawnCooldown = getSpawnInterval(stage);
+      }
+
+      for (let i = entities.length - 1; i >= 0; i--) {
+        const ent = entities[i];
+        ent.depth -= dt * speed * 0.88;
+
+        if (!ent.hit && ent.depth <= 0.2 && ent.depth >= 0.03) {
+          const sameLane = Math.abs(player.visualX - ent.lane) < 0.34;
+
+          if (sameLane) {
+            if (ent.type === "star") {
+              ent.hit = true;
+              stars += 1;
+              const starScore = Math.round(80 * bonusMul);
+              score += starScore;
+              beep(988, 0.09, "sine", 0.12);
+              addPopup(`★ +1 (${starScore}점)`, "#facc15", canvas.width / 2 + ent.lane * 110, 270);
+            } else if (ent.type === "coin") {
+              ent.hit = true;
+              const coinScore = Math.round(150 * bonusMul);
+              score += coinScore;
+              beep(880, 0.08, "triangle", 0.12);
+              addPopup(`💰 +${coinScore}점`, "#38bdf8", canvas.width / 2 + ent.lane * 110, 270);
+            } else if (ent.type === "obstacle") {
+              ent.hit = true;
+              if (player.invincible <= 0) {
+                lives -= 1;
+                player.invincible = 1.0;
+                triggerShake();
+                beep(150, 0.18, "sawtooth", 0.14);
+                addPopup("충돌! -1 ♥", "#fb7185", canvas.width / 2 + ent.lane * 110, 270);
+                if (lives <= 0) {
+                  endGame(false);
+                  return;
+                }
+              }
+            }
+          }
+        }
+
+        if (ent.depth < -0.1) {
+          entities.splice(i, 1);
+        }
+      }
+
+      for (let i = popups.length - 1; i >= 0; i--) {
+        const p = popups[i];
+        p.y -= 40 * dt;
+        p.alpha -= dt * 1.4;
+        if (p.alpha <= 0) popups.splice(i, 1);
+      }
+
+      updateHud();
+    }
+
+    function isForestStage() {
+      return stage >= 11;
+    }
+
+    function projectPoint(laneVal, depthVal) {
+      const horizonY = viewMode === 1 ? 115 : 95;
+      const bottomY = canvas.height - 22;
+      const t = Math.pow(Math.max(0, Math.min(1.1, 1 - depthVal)), 1.45);
+
+      const y = horizonY + (bottomY - horizonY) * t;
+      const halfRoadTop = 42;
+      const halfRoadBottom = viewMode === 1 ? 210 : 185;
+      const currentHalf = halfRoadTop + (halfRoadBottom - halfRoadTop) * t;
+      const x = canvas.width / 2 + laneVal * (currentHalf * 0.85);
+      const scale = 0.22 + t * 1.15;
+
+      return { x, y, scale, t };
+    }
+
+    function drawBackground() {
+      const w = canvas.width;
+      const h = canvas.height;
+      const forest = isForestStage();
+      const horizonY = viewMode === 1 ? 115 : 95;
+
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+      if (!forest) {
+        skyGrad.addColorStop(0, "#07172b");
+        skyGrad.addColorStop(1, "#1d4ed8");
+      } else {
+        skyGrad.addColorStop(0, "#09261c");
+        skyGrad.addColorStop(1, "#15803d");
+      }
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, w, horizonY);
+
+      ctx.fillStyle = !forest ? "rgba(186, 230, 253, 0.3)" : "rgba(22, 101, 52, 0.72)";
+      for (let i = -1; i < 8; i++) {
+        const bx = i * 85 - ((roadScroll * 85) % 85);
+        ctx.beginPath();
+        if (!forest) {
+          ctx.moveTo(bx, horizonY);
+          ctx.lineTo(bx + 42, horizonY - 38);
+          ctx.lineTo(bx + 85, horizonY);
+        } else {
+          ctx.moveTo(bx, horizonY);
+          ctx.lineTo(bx + 25, horizonY - 34);
+          ctx.lineTo(bx + 50, horizonY);
+          ctx.lineTo(bx + 70, horizonY - 26);
+          ctx.lineTo(bx + 90, horizonY);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      ctx.fillStyle = !forest ? "#0f2942" : "#143322";
+      ctx.fillRect(0, horizonY, w, h - horizonY);
+
+      const topLeftX = w / 2 - 42;
+      const topRightX = w / 2 + 42;
+      const botLeftX = w / 2 - (viewMode === 1 ? 210 : 185);
+      const botRightX = w / 2 + (viewMode === 1 ? 210 : 185);
+
+      ctx.fillStyle = !forest ? "#bae6fd" : "#4ade80";
+      ctx.beginPath();
+      ctx.moveTo(topLeftX, horizonY);
+      ctx.lineTo(topRightX, horizonY);
+      ctx.lineTo(botRightX, h);
+      ctx.lineTo(botLeftX, h);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = !forest ? "rgba(2, 132, 199, 0.45)" : "rgba(21, 128, 61, 0.5)";
+      ctx.lineWidth = 2;
+      [-0.5, 0.5].forEach((laneEdge) => {
+        const topX = w / 2 + laneEdge * 84;
+        const botX = w / 2 + laneEdge * (viewMode === 1 ? 420 : 370);
+        ctx.beginPath();
+        ctx.moveTo(topX, horizonY);
+        ctx.lineTo(botX, h);
+        ctx.stroke();
+      });
+
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+      ctx.lineWidth = 1.5;
+      for (let k = 0; k < 6; k++) {
+        const prog = (k / 6 + roadScroll) % 1;
+        const yLine = horizonY + (h - horizonY) * Math.pow(prog, 1.5);
+        const halfW = 42 + 170 * Math.pow(prog, 1.5);
+        ctx.beginPath();
+        ctx.moveTo(w / 2 - halfW, yLine);
+        ctx.lineTo(w / 2 + halfW, yLine);
+        ctx.stroke();
+      }
+    }
+
+    function drawEntities() {
+      const sorted = [...entities].sort((a, b) => b.depth - a.depth);
+      for (const ent of sorted) {
+        if (ent.hit) continue;
+        const p = projectPoint(ent.lane, ent.depth);
+        const r = Math.max(5, 16 * p.scale);
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+
+        if (ent.type === "star") {
+          ctx.fillStyle = "#facc15";
+          ctx.beginPath();
+          for (let i = 0; i < 5; i++) {
+            const a1 = (i * 2 * Math.PI) / 5 - Math.PI / 2;
+            const a2 = a1 + Math.PI / 5;
+            ctx.lineTo(Math.cos(a1) * r, Math.sin(a1) * r);
+            ctx.lineTo(Math.cos(a2) * (r * 0.45), Math.sin(a2) * (r * 0.45));
+          }
+          ctx.closePath();
+          ctx.fill();
+        } else if (ent.type === "coin") {
+          ctx.fillStyle = "#38bdf8";
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 0.85, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#e0f2fe";
+          ctx.lineWidth = Math.max(1.5, 2.5 * p.scale);
+          ctx.stroke();
+        } else {
+          if (ent.kind === "icicle") {
+            ctx.fillStyle = "#fb7185";
+            ctx.beginPath();
+            ctx.moveTo(0, -r * 1.4);
+            ctx.lineTo(r, r * 0.6);
+            ctx.lineTo(-r, r * 0.6);
+            ctx.closePath();
+            ctx.fill();
+          } else if (ent.kind === "boulder") {
+            ctx.fillStyle = "#475569";
+            ctx.beginPath();
+            ctx.arc(0, 0, r, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (ent.kind === "saw") {
+            ctx.fillStyle = "#f43f5e";
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 0.9, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.fillStyle = "#e879f9";
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 0.85, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        ctx.restore();
+      }
+    }
+
+    function drawPlayerAndPet() {
+      if (player.invincible > 0 && Math.floor(player.invincible * 18) % 2 === 0) return;
+
+      const ch = CHARACTERS.find((c) => c.id === equippedChar) || CHARACTERS[0];
+      const pet = PETS.find((p) => p.id === equippedPet) || PETS[0];
+      const p = projectPoint(player.visualX, 0.06);
+
+      if (viewMode === 2) {
+        const bob = Math.abs(Math.sin(player.anim)) * 4;
+        ctx.save();
+        ctx.translate(p.x, p.y - bob);
+
+        ctx.fillStyle = ch.body;
+        ctx.beginPath();
+        ctx.ellipse(0, -20, 16, 22, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = ch.belly;
+        ctx.beginPath();
+        ctx.ellipse(0, -17, 10, 15, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = ch.scarf;
+        ctx.fillRect(-13, -34, 26, 6);
+
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(-5, -28, 3, 0, Math.PI * 2);
+        ctx.arc(5, -28, 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+
+        if (pet.id !== "none") {
+          const petP = projectPoint(Math.min(1, player.visualX + 0.35), 0.11);
+          ctx.fillStyle = pet.color;
+          ctx.beginPath();
+          ctx.arc(petP.x, petP.y - 12 + Math.sin(player.anim) * 4, 10, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        const swayX = player.visualX * 28 + Math.cos(player.anim * 0.5) * 3;
+
+        ctx.save();
+        ctx.translate(canvas.width / 2 + swayX, canvas.height - 34);
+
+        ctx.fillStyle = ch.body;
+        ctx.beginPath();
+        ctx.ellipse(-95, 6, 16, 9, -0.25, 0, Math.PI * 2);
+        ctx.ellipse(95, 6, 16, 9, 0.25, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = ch.scarf;
+        ctx.fillRect(-26, 14, 52, 8);
+
+        if (pet.id !== "none") {
+          ctx.fillStyle = pet.color;
+          ctx.beginPath();
+          ctx.arc(62, -16, 8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+    }
+
+    function draw() {
+      drawBackground();
+      drawEntities();
+      drawPlayerAndPet();
+
+      for (const pop of popups) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pop.alpha);
+        ctx.font = "800 14px 'Pretendard', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = pop.color;
+        ctx.fillText(pop.text, pop.x, pop.y);
+        ctx.restore();
+      }
+    }
+
+    function gameLoop(now) {
+      if (gameState !== "PLAYING") return;
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      update(dt);
+      draw();
+
+      if (gameState === "PLAYING") {
+        rafId = requestAnimationFrame(gameLoop);
+      }
+    }
+
+    /* =========================================================================
+       5. Firebase Realtime Database REST API 실시간 TOP 3 랭킹
+       ========================================================================= */
+    const MEDALS = ["🥇", "🥈", "🥉"];
+
+    function renderTop3(list) {
+      rankListEl.innerHTML = "";
+      const safe = Array.isArray(list) ? list.slice(0, 3) : [];
+      if (safe.length === 0) {
+        const li = document.createElement("li");
+        li.className = "rank-item";
+        li.textContent = "등록된 기록이 아직 없어요.";
+        rankListEl.appendChild(li);
+        return;
+      }
+
+      safe.forEach((item, idx) => {
+        const li = document.createElement("li");
+        li.className = "rank-item";
+
+        const left = document.createElement("span");
+        left.className = "rank-name";
+        left.textContent = `${MEDALS[idx] || ""} ${item.nickname || "익명"}`;
+
+        const right = document.createElement("span");
+        right.className = "rank-score";
+        right.textContent = `${Number(item.score || 0).toLocaleString()}점`;
+
+        li.appendChild(left);
+        li.appendChild(right);
+        rankListEl.appendChild(li);
+      });
+    }
+
+    async function fetchTop3() {
+      const res = await fetch(RANKING_ENDPOINT, { cache: "no-store" });
+      if (!res.ok) throw new Error("조회 실패");
+      const data = await res.json();
+      if (!data) return [];
+      const arr = Array.isArray(data) ? data : Object.values(data);
+      return arr
+        .filter((x) => x && typeof x.score === "number")
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 3);
+    }
+
+    async function loadRanking() {
+      rankListEl.innerHTML = "";
+      const li = document.createElement("li");
+      li.className = "rank-item";
+      li.textContent = "TOP 3 랭킹 불러오는 중...";
+      rankListEl.appendChild(li);
+
+      try {
+        const top3 = await fetchTop3();
+        renderTop3(top3);
+      } catch (e) {
+        rankListEl.innerHTML = "";
+        const errLi = document.createElement("li");
+        errLi.className = "rank-item";
+        errLi.textContent = "랭킹을 불러오지 못했어요.";
+        rankListEl.appendChild(errLi);
+      }
+    }
+
+    async function saveRanking() {
+      if (isSavingRank) return;
+      const nick = nicknameInput.value.trim();
+      if (!/^[가-힣a-zA-Z0-9]{2,6}$/.test(nick)) {
+        rankStatusMsg.style.color = "#fb7185";
+        rankStatusMsg.textContent = "닉네임은 한글/영문/숫자 2~6글자로 입력해 주세요!";
+        nicknameInput.focus();
+        return;
+      }
+
+      isSavingRank = true;
+      saveRankBtn.disabled = true;
+      nicknameInput.disabled = true;
+      rankStatusMsg.style.color = "#facc15";
+      rankStatusMsg.textContent = "저장 중...";
+
+      try {
+        const existing = await fetchTop3();
+        const nextTop3 = [
+          ...existing,
+          { nickname: nick, score: Math.floor(score), stage }
+        ]
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 3);
+
+        const putRes = await fetch(RANKING_ENDPOINT, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(nextTop3)
+        });
+        if (!putRes.ok) throw new Error("저장 실패");
+
+        renderTop3(nextTop3);
+        rankStatusMsg.style.color = "#4ade80";
+        rankStatusMsg.textContent = "TOP 3 랭킹 등록 완료!";
+      } catch (e) {
+        rankStatusMsg.style.color = "#fb7185";
+        rankStatusMsg.textContent = "저장 중 오류가 발생했어요.";
+        isSavingRank = false;
+        saveRankBtn.disabled = false;
+        nicknameInput.disabled = false;
+      }
+    }
+
+    /* =========================================================================
+       6. 마우스 / 터치 방향조절 & 시점/랭킹 이벤트
+       ========================================================================= */
+    stageBox.addEventListener("pointerdown", (e) => {
+      if (gameState !== "PLAYING") return;
+      isPointerDown = true;
+      steerByClientX(e.clientX);
+    });
+
+    stageBox.addEventListener("pointermove", (e) => {
+      if (gameState !== "PLAYING") return;
+      if (isPointerDown) {
+        steerByClientX(e.clientX);
+      }
+    });
+
+    window.addEventListener("pointerup", () => {
+      isPointerDown = false;
+    });
+
+    window.addEventListener("pointercancel", () => {
+      isPointerDown = false;
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (document.activeElement === nicknameInput) {
+        if (e.key === "Enter" && gameState === "GAMEOVER") {
+          e.preventDefault();
+          saveRanking();
+        }
+        return;
+      }
+
+      if (e.key === "v" || e.key === "V") {
+        e.preventDefault();
+        if (!e.repeat) toggleViewMode();
+      }
+    });
+
+    viewBtn.addEventListener("click", toggleViewMode);
+    startBtn.addEventListener("click", startGame);
+    restartBtn.addEventListener("click", startGame);
+    openShopFromStartBtn.addEventListener("click", openShop);
+    openShopFromOverBtn.addEventListener("click", openShop);
+    openShopBarBtn.addEventListener("click", openShop);
+    closeShopBtn.addEventListener("click", closeShop);
+    saveRankBtn.addEventListener("click", saveRanking);
+
+    draw();
+  </script>
+</body>
+</html>

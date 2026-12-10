@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>페인트 메이즈 (Paint Maze)</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+
+  body {
+    background-color: #12131a;
+    color: #ffffff;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  #app {
+    position: relative;
+    width: 100%;
+    max-width: 430px;
+    height: 100dvh;
+    max-height: 932px;
+    background: #1b1d29;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 0 40px rgba(0, 0, 0, 0.7);
+  }
+
+  @media (min-width: 450px) {
+    #app {
+      height: 95dvh;
+      border-radius: 28px;
+      border: 3px solid #2e3248;
+    }
+  }
+
+  #hud {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 16px;
+    background: rgba(20, 22, 34, 0.95);
+    border-bottom: 1px solid #2b2f45;
+    z-index: 10;
+    gap: 8px;
+  }
+
+  .stat-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .badge {
+    background: #272b3f;
+    padding: 6px 10px;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    border: 1px solid #353a54;
+  }
+
+  .badge span.val {
+    color: #ffd43b;
+  }
+
+  .badge.progress span.val {
+    color: #4dabf7;
+  }
+
+  #shop-btn {
+    background: linear-gradient(135deg, #ff6b6b, #f06595);
+    color: white;
+    border: none;
+    padding: 7px 12px;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 3px 10px rgba(240, 101, 149, 0.4);
+    transition: transform 0.1s;
+    white-space: nowrap;
+  }
+
+  #shop-btn:active {
+    transform: scale(0.95);
+  }
+
+  #canvas-wrap {
+    flex: 1;
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+    background: #161822;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  #footer-hint {
+    text-align: center;
+    padding: 10px;
+    font-size: 12px;
+    color: #868e96;
+    background: #141622;
+    border-top: 1px solid #2b2f45;
+  }
+
+  .overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 17, 26, 0.92);
+    backdrop-filter: blur(8px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 24px;
+    z-index: 20;
+    transition: opacity 0.25s ease;
+  }
+
+  .hidden {
+    display: none !important;
+  }
+
+  .title-logo {
+    font-size: 38px;
+    font-weight: 900;
+    text-align: center;
+    line-height: 1.2;
+    margin-bottom: 12px;
+    background: linear-gradient(90deg, #ff8787, #ffd43b, #69db7c, #4dabf7, #da77f2);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: -1px;
+  }
+
+  .title-sub {
+    font-size: 14px;
+    color: #adb5bd;
+    text-align: center;
+    margin-bottom: 36px;
+    line-height: 1.5;
+  }
+
+  .primary-btn {
+    background: linear-gradient(135deg, #4dabf7, #3b5bdb);
+    color: white;
+    border: none;
+    padding: 16px 44px;
+    font-size: 18px;
+    font-weight: 800;
+    border-radius: 18px;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(59, 91, 219, 0.45);
+    transition: transform 0.12s, box-shadow 0.12s;
+  }
+
+  .primary-btn:active {
+    transform: scale(0.96);
+  }
+
+  #shop-modal {
+    justify-content: flex-start;
+    padding-top: 28px;
+  }
+
+  .shop-header {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 18px;
+  }
+
+  .shop-header h2 {
+    font-size: 22px;
+    font-weight: 800;
+  }
+
+  .close-btn {
+    background: #2b2f45;
+    color: #fff;
+    border: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    font-size: 18px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+
+  .shop-coins {
+    width: 100%;
+    background: #222638;
+    padding: 12px 16px;
+    border-radius: 14px;
+    margin-bottom: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 700;
+    border: 1px solid #343a52;
+  }
+
+  .shop-list {
+    width: 100%;
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-bottom: 16px;
+    touch-action: pan-y;
+  }
+
+  .paint-card {
+    background: #222638;
+    border: 2px solid #323750;
+    border-radius: 16px;
+    padding: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .paint-card.equipped {
+    border-color: #4dabf7;
+    background: #252c44;
+  }
+
+  .paint-preview {
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    flex-shrink: 0;
+    border: 2px solid rgba(255, 255, 255, 0.2);
+  }
+
+  .preview-white { background: #f8f9fa; }
+  .preview-pink { background: #ff75b5; }
+  .preview-sparkle {
+    background: radial-gradient(circle at 30% 30%, #fff 2px, transparent 3px),
+                radial-gradient(circle at 70% 65%, #fff 2px, transparent 3px),
+                linear-gradient(135deg, #ffd43b, #ff922b);
+  }
+  .preview-rainbow {
+    background: linear-gradient(135deg, #ff595e, #ffca3a, #8ac926, #1982c4, #6a4c93);
+  }
+  .preview-aurora {
+    background: linear-gradient(135deg, #00f5d4, #00bbf9, #9b5de5, #f15bb5);
+  }
+
+  .paint-info {
+    flex: 1;
+  }
+
+  .paint-name {
+    font-size: 16px;
+    font-weight: 800;
+    margin-bottom: 4px;
+  }
+
+  .paint-desc {
+    font-size: 12px;
+    color: #adb5bd;
+  }
+
+  .action-btn {
+    padding: 9px 14px;
+    border-radius: 11px;
+    font-size: 13px;
+    font-weight: 800;
+    border: none;
+    cursor: pointer;
+    min-width: 78px;
+    text-align: center;
+  }
+
+  .btn-buy {
+    background: #ffd43b;
+    color: #181920;
+  }
+
+  .btn-buy:disabled {
+    background: #3b4058;
+    color: #747c99;
+    cursor: not-allowed;
+  }
+
+  .btn-equip {
+    background: #339af0;
+    color: #fff;
+  }
+
+  .btn-equipped {
+    background: #2b8a3e;
+    color: #b2f2bb;
+    cursor: default;
+  }
+
+  #clear-banner {
+    background: rgba(18, 20, 32, 0.85);
+  }
+
+  .clear-title {
+    font-size: 32px;
+    font-weight: 900;
+    color: #69db7c;
+    margin-bottom: 8px;
+    text-shadow: 0 4px 16px rgba(105, 219, 124, 0.4);
+  }
+
+  .clear-bonus {
+    font-size: 18px;
+    font-weight: 700;
+    color: #ffd43b;
+    margin-bottom: 24px;
+  }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <div id="hud">
+    <div class="stat-group">
+      <div class="badge">STAGE <span class="val" id="ui-stage">1</span></div>
+      <div class="badge">🪙 <span class="val" id="ui-coins">0</span></div>
+      <div class="badge progress">🎨 <span class="val" id="ui-percent">0%</span></div>
+    </div>
+    <button id="shop-btn" type="button" onclick="openShopNow()">페인트 상점</button>
+  </div>
+
+  <div id="canvas-wrap">
+    <canvas id="gameCanvas"></canvas>
+  </div>
+
+  <div id="footer-hint">스와이프(밀기) 또는 방향키 / WASD로 모든 길을 색칠하세요!</div>
+
+  <div id="title-screen" class="overlay">
+    <div class="title-logo">PAINT MAZE</div>
+    <div class="title-sub">미로의 모든 바닥을 내 색깔로 물들이세요!<br>막다른 길 없이 자유롭게 돌아다닐 수 있어요.</div>
+    <button id="start-btn" class="primary-btn" type="button" onclick="startGameNow()">게임 시작</button>
+  </div>
+
+  <div id="clear-banner" class="overlay hidden">
+    <div class="clear-title">STAGE CLEAR!</div>
+    <div class="clear-bonus" id="clear-bonus-text">+50 🪙 보너스!</div>
+    <button id="next-stage-btn" class="primary-btn" type="button" onclick="nextStageNow()">다음 스테이지</button>
+  </div>
+
+  <div id="shop-modal" class="overlay hidden">
+    <div class="shop-header">
+      <h2>🎨 페인트 상점</h2>
+      <button id="close-shop-btn" class="close-btn" type="button" onclick="closeShopNow()">✕</button>
+    </div>
+    <div class="shop-coins">
+      <span>보유 코인</span>
+      <span style="color:#ffd43b; font-size:18px;">🪙 <span id="shop-coin-val">0</span></span>
+    </div>
+    <div class="shop-list" id="shop-list"></div>
+  </div>
+</div>
+
+<script>
+  var STORAGE_KEY = 'paint_maze_save_v3';
+
+  var PAINTS = new Array(
+    {
+      id: 'white',
+      name: '화이트',
+      desc: '깔끔하고 순수한 기본 화이트 페인트',
+      price: 0,
+      previewClass: 'preview-white'
+    },
+    {
+      id: 'pink',
+      name: '핑크',
+      desc: '화사하고 사랑스러운 로즈 핑크 페인트',
+      price: 80,
+      previewClass: 'preview-pink'
+    },
+    {
+      id: 'sparkle',
+      name: '반짝이',
+      desc: '칠해진 길 위에서 금빛 별가루가 반짝이는 효과',
+      price: 220,
+      previewClass: 'preview-sparkle'
+    },
+    {
+      id: 'rainbow',
+      name: '무지개',
+      desc: '일곱 빛깔 무지개가 부드럽게 물결치는 효과',
+      price: 500,
+      previewClass: 'preview-rainbow'
+    },
+    {
+      id: 'aurora',
+      name: '오로라',
+      desc: '청록·보라·핑크 빛결이 신비롭게 일렁이는 최고급 효과',
+      price: 1000,
+      previewClass: 'preview-aurora'
+    }
+  );
+
+  var saveData = {
+    stage: 1,
+    coins: 0,
+    unlocked: new Array('white'),
+    equipped: 'white'
+  };
+
+  function loadGame() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (typeof parsed.stage === 'number') saveData.stage = Math.max(1, parsed.stage);
+        if (typeof parsed.coins === 'number') saveData.coins = Math.max(0, parsed.coins);
+        if (Array.isArray(parsed.unlocked)) saveData.unlocked = parsed.unlocked;
+        if (typeof parsed.equipped === 'string') saveData.equipped = parsed.equipped;
+      }
+    } catch (e) {}
+  }
+
+  function saveGame() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+    } catch (e) {}
+  }
+
+  loadGame();
+
+  var canvas = document.getElementById('gameCanvas');
+  var ctx = canvas.getContext('2d');
+  var canvasWrap = document.getElementById('canvas-wrap');
+
+  var uiStage = document.getElementById('ui-stage');
+var uiCoins = document.getElementById('ui-coins');
+var uiPercent = document.getElementById('ui-percent');
+var titleScreen = document.getElementById('title-screen');
+var clearBanner = document.getElementById('clear-banner');
+var clearBonusText = document.getElementById('clear-bonus-text');
+var shopModal = document.getElementById('shop-modal');
+var shopCoinVal = document.getElementById('shop-coin-val');
+var shopList = document.getElementById('shop-list');
+var cols = 9;
+var rows = 13;
+var grid = new Array();
+var coinsMap = new Array();
+var totalPathTiles = 0;
+var paintedTiles = 0;
+var player = {
+gx: 1,
+gy: 1,
+x: 1,
+y: 1,
+targetX: 1,
+targetY: 1,
+moving: false,
+dirX: 0,
+dirY: 0,
+queuedDir: null
+};
+var isPlaying = false;
+var isStageCleared = false;
+var particles = new Array();
+var sparkles = new Array();
+var animTime = 0;
+function setGridCell(r, c, val) {
+grid.at(r).splice(c, 1, val);
+}
+function setCoinCell(r, c, val) {
+coinsMap.at(r).splice(c, 1, val);
+}
+function generateEasyMaze(stageNum) {
+var step = Math.min(Math.floor((stageNum - 1) / 2), 5);
+cols = 9 + step * 2;
+rows = 13 + step * 2;
+grid = new Array();
+coinsMap = new Array();
+for (var y = 0; y < rows; y++) {
+var rowArr = new Array();
+var coinRow = new Array();
+for (var x = 0; x < cols; x++) {
+rowArr.push(0);
+coinRow.push(false);
+}
+grid.push(rowArr);
+coinsMap.push(coinRow);
+}
+function carve(cx, cy) {
+setGridCell(cy, cx, 1);
+var dirs = new Array(
+{ dx: 0, dy: -2 },
+{ dx: 0, dy: 2 },
+{ dx: -2, dy: 0 },
+{ dx: 2, dy: 0 }
+);
+for (var i = dirs.length - 1; i > 0; i--) {
+var j = Math.floor(Math.random() * (i + 1));
+var tmp = dirs.at(i);
+dirs.splice(i, 1, dirs.at(j));
+dirs.splice(j, 1, tmp);
+}
+for (var k = 0; k < dirs.length; k++) {
+var d = dirs.at(k);
+var nx = cx + d.dx;
+var ny = cy + d.dy;
+if (nx > 0 && nx < cols - 1 && ny > 0 && ny < rows - 1 && grid.at(ny).at(nx) === 0) {
+setGridCell(cy + d.dy / 2, cx + d.dx / 2, 1);
+carve(nx, ny);
+}
+}
+}
+carve(1, 1);
+for (var wy = 1; wy < rows - 1; wy++) {
+for (var wx = 1; wx < cols - 1; wx++) {
+if (grid.at(wy).at(wx) === 0) {
+var horizOpen = grid.at(wy).at(wx - 1) === 1 && grid.at(wy).at(wx + 1) === 1;
+var vertOpen = grid.at(wy - 1).at(wx) === 1 && grid.at(wy + 1).at(wx) === 1;
+if ((horizOpen || vertOpen) && Math.random() < 0.42) {
+setGridCell(wy, wx, 1);
+}
+}
+}
+}
+player.gx = 1;
+player.gy = 1;
+player.x = 1;
+player.y = 1;
+player.targetX = 1;
+player.targetY = 1;
+player.moving = false;
+player.dirX = 0;
+player.dirY = 0;
+player.queuedDir = null;
+totalPathTiles = 0;
+paintedTiles = 0;
+var candidateCoins = new Array();
+for (var py = 0; py < rows; py++) {
+for (var px = 0; px < cols; px++) {
+if (grid.at(py).at(px) === 1) {
+totalPathTiles++;
+if (!(px === 1 && py === 1)) {
+candidateCoins.push({ x: px, y: py });
+}
+}
+}
+}
+paintTile(1, 1);
+for (var ci = candidateCoins.length - 1; ci > 0; ci--) {
+var cj = Math.floor(Math.random() * (ci + 1));
+var cTmp = candidateCoins.at(ci);
+candidateCoins.splice(ci, 1, candidateCoins.at(cj));
+candidateCoins.splice(cj, 1, cTmp);
+}
+var coinCount = Math.max(4, Math.floor(totalPathTiles * 0.18));
+for (var m = 0; m < Math.min(coinCount, candidateCoins.length); m++) {
+var c = candidateCoins.at(m);
+setCoinCell(c.y, c.x, true);
+}
+isStageCleared = false;
+particles = new Array();
+sparkles = new Array();
+updateHUD();
+}
+function paintTile(gx, gy) {
+if (grid.at(gy).at(gx) === 1) {
+setGridCell(gy, gx, 2);
+paintedTiles++;
+spawnPaintParticles(gx, gy);
+}
+if (coinsMap.at(gy).at(gx)) {
+setCoinCell(gy, gx, false);
+var coinGain = 5 + Math.floor(saveData.stage * 1.5);
+saveData.coins += coinGain;
+saveGame();
+spawnCoinParticles(gx, gy);
+}
+updateHUD();
+if (paintedTiles >= totalPathTiles && !isStageCleared) {
+handleStageClear();
+}
+}
+function handleStageClear() {
+isStageCleared = true;
+player.moving = false;
+var bonus = 30 + saveData.stage * 10;
+saveData.coins += bonus;
+saveData.stage += 1;
+saveGame();
+updateHUD();
+clearBonusText.textContent = '+' + bonus + ' 🪙 스테이지 보너스!';
+setTimeout(function () {
+clearBanner.classList.remove('hidden');
+}, 300);
+}
+function updateHUD() {
+uiStage.textContent = saveData.stage;
+uiCoins.textContent = saveData.coins.toLocaleString();
+var pct = totalPathTiles > 0 ? Math.floor((paintedTiles / totalPathTiles) * 100) : 0;
+uiPercent.textContent = pct + '%';
+}
+function renderShop() {
+shopCoinVal.textContent = saveData.coins.toLocaleString();
+shopList.innerHTML = '';
+PAINTS.forEach(function (item) {
+var isUnlocked = saveData.unlocked.indexOf(item.id) !== -1;
+var isEquipped = saveData.equipped === item.id;
+var card = document.createElement('div');
+card.className = 'paint-card' + (isEquipped ? ' equipped' : '');
+var preview = document.createElement('div');
+preview.className = 'paint-preview ' + item.previewClass;
+var info = document.createElement('div');
+info.className = 'paint-info';
+info.innerHTML = '' + item.name + '' + item.desc + '';
+var btn = document.createElement('button');
+btn.type = 'button';
+btn.className = 'action-btn';
+if (isEquipped) {
+btn.classList.add('btn-equipped');
+btn.textContent = '장착중';
+} else if (isUnlocked) {
+btn.classList.add('btn-equip');
+btn.textContent = '장착하기';
+btn.onclick = function () {
+saveData.equipped = item.id;
+saveGame();
+renderShop();
+};
+} else {
+btn.classList.add('btn-buy');
+btn.textContent = '🪙 ' + item.price;
+btn.disabled = saveData.coins < item.price;
+btn.onclick = function () {
+if (saveData.coins >= item.price) {
+saveData.coins -= item.price;
+saveData.unlocked.push(item.id);
+saveData.equipped = item.id;
+saveGame();
+updateHUD();
+renderShop();
+}
+};
+}
+card.appendChild(preview);
+card.appendChild(info);
+card.appendChild(btn);
+shopList.appendChild(card);
+});
+}
+function startGameNow() {
+titleScreen.classList.add('hidden');
+isPlaying = true;
+resizeCanvas();
+generateEasyMaze(saveData.stage);
+}
+function nextStageNow() {
+clearBanner.classList.add('hidden');
+generateEasyMaze(saveData.stage);
+}
+function openShopNow() {
+renderShop();
+shopModal.classList.remove('hidden');
+}
+function closeShopNow() {
+shopModal.classList.add('hidden');
+}
+function setMoveDirection(dx, dy) {
+if (!isPlaying || isStageCleared || !shopModal.classList.contains('hidden')) return;
+if (!player.moving) {
+tryStartStep(dx, dy);
+} else {
+player.queuedDir = { dx: dx, dy: dy };
+}
+}
+function tryStartStep(dx, dy) {
+var nx = player.gx + dx;
+var ny = player.gy + dy;
+if (nx >= 0 && nx < cols && ny >= 0 && ny < rows && grid.at(ny).at(nx) !== 0) {
+player.dirX = dx;
+player.dirY = dy;
+player.targetX = nx;
+player.targetY = ny;
+player.moving = true;
+} else {
+player.moving = false;
+player.dirX = 0;
+player.dirY = 0;
+}
+}
+window.addEventListener('keydown', function (e) {
+var key = e.key.toLowerCase();
+if (key === 'arrowup' || key === 'w') { e.preventDefault(); setMoveDirection(0, -1); }
+else if (key === 'arrowdown' || key === 's') { e.preventDefault(); setMoveDirection(0, 1); }
+else if (key === 'arrowleft' || key === 'a') { e.preventDefault(); setMoveDirection(-1, 0); }
+else if (key === 'arrowright' || key === 'd') { e.preventDefault(); setMoveDirection(1, 0); }
+});
+var touchStartX = 0;
+var touchStartY = 0;
+canvasWrap.addEventListener('touchstart', function (e) {
+if (e.touches && e.touches.length > 0) {
+var t = e.touches.item(0);
+touchStartX = t.clientX;
+touchStartY = t.clientY;
+}
+}, { passive: true });
+canvasWrap.addEventListener('touchmove', function (e) {
+if (!e.touches || e.touches.length === 0) return;
+if (!touchStartX && !touchStartY) return;
+var t = e.touches.item(0);
+var dx = t.clientX - touchStartX;
+var dy = t.clientY - touchStartY;
+var threshold = 22;
+if (Math.abs(dx) > threshold || Math.abs(dy) > threshold) {
+if (Math.abs(dx) > Math.abs(dy)) {
+setMoveDirection(dx > 0 ? 1 : -1, 0);
+} else {
+setMoveDirection(0, dy > 0 ? 1 : -1);
+}
+touchStartX = t.clientX;
+touchStartY = t.clientY;
+}
+}, { passive: true });
+function spawnPaintParticles(gx, gy) {
+for (var i = 0; i < 6; i++) {
+particles.push({
+x: gx + 0.5,
+y: gy + 0.5,
+vx: (Math.random() - 0.5) * 0.14,
+vy: (Math.random() - 0.5) * 0.14,
+life: 1.0,
+color: getPrimaryPaintColor(gx, gy, animTime)
+});
+}
+}
+function spawnCoinParticles(gx, gy) {
+for (var i = 0; i < 8; i++) {
+particles.push({
+x: gx + 0.5,
+y: gy + 0.5,
+vx: (Math.random() - 0.5) * 0.18,
+vy: (Math.random() - 0.5) * 0.18 - 0.05,
+life: 1.0,
+color: '#ffd43b'
+});
+}
+}
+function getPrimaryPaintColor(x, y, t) {
+var type = saveData.equipped;
+if (type === 'white') return '#f1f3f5';
+if (type === 'pink') return '#ff75b5';
+if (type === 'sparkle') return '#ffc078';
+if (type === 'rainbow') {
+var hue = ((x * 28 + y * 28) - t * 140) % 360;
+return 'hsl(' + (hue < 0 ? hue + 360 : hue) + ', 90%, 62%)';
+}
+if (type === 'aurora') {
+var wave = Math.sin(x * 0.45 + y * 0.35 + t * 2.6) * 0.5 + 0.5;
+var aHue = 165 + wave * 165;
+return 'hsl(' + aHue + ', 92%, 62%)';
+}
+return '#ffffff';
+}
+function resizeCanvas() {
+var rect = canvasWrap.getBoundingClientRect();
+var dpr = window.devicePixelRatio || 1;
+canvas.width = rect.width * dpr;
+canvas.height = rect.height * dpr;
+ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+var lastTime = performance.now();
+function update(dt) {
+animTime += dt;
+if (isPlaying && !isStageCleared && player.moving) {
+var moveSpeed = 13.5;
+var step = moveSpeed * dt;
+var dx = player.targetX - player.x;
+var dy = player.targetY - player.y;
+var dist = Math.hypot(dx, dy);
+if (dist <= step) {
+player.x = player.targetX;
+player.y = player.targetY;
+player.gx = player.targetX;
+player.gy = player.targetY;
+paintTile(player.gx, player.gy);
+if (isStageCleared) return;
+if (player.queuedDir) {
+var qx = player.gx + player.queuedDir.dx;
+var qy = player.gy + player.queuedDir.dy;
+if (qx >= 0 && qx < cols && qy >= 0 && qy < rows && grid.at(qy).at(qx) !== 0) {
+var q = player.queuedDir;
+player.queuedDir = null;
+tryStartStep(q.dx, q.dy);
+return;
+}
+}
+tryStartStep(player.dirX, player.dirY);
+} else {
+player.x += (dx / dist) * step;
+player.y += (dy / dist) * step;
+}
+}
+if (isPlaying && saveData.equipped === 'sparkle' && Math.random() < 0.45) {
+var rx = Math.floor(Math.random() * cols);
+var ry = Math.floor(Math.random() * rows);
+if (grid.at(ry) && grid.at(ry).at(rx) === 2) {
+sparkles.push({
+x: rx + 0.15 + Math.random() * 0.7,
+y: ry + 0.15 + Math.random() * 0.7,
+life: 1.0,
+size: 1.5 + Math.random() * 2.5
+});
+}
+}
+for (var i = particles.length - 1; i >= 0; i--) {
+var p = particles.at(i);
+p.x += p.vx;
+p.y += p.vy;
+p.life -= dt * 2.4;
+if (p.life <= 0) particles.splice(i, 1);
+}
+for (var j = sparkles.length - 1; j >= 0; j--) {
+sparkles.at(j).life -= dt * 1.8;
+if (sparkles.at(j).life <= 0) sparkles.splice(j, 1);
+}
+}
+function draw() {
+var viewW = canvasWrap.clientWidth;
+var viewH = canvasWrap.clientHeight;
+ctx.clearRect(0, 0, viewW, viewH);
+if (!grid.length) return;
+var pad = 16;
+var tileSize = Math.floor(Math.min((viewW - pad * 2) / cols, (viewH - pad * 2) / rows));
+var boardW = tileSize * cols;
+var boardH = tileSize * rows;
+var offsetX = Math.floor((viewW - boardW) / 2);
+var offsetY = Math.floor((viewH - boardH) / 2);
+ctx.fillStyle = '#0f111a';
+ctx.beginPath();
+if (ctx.roundRect) {
+ctx.roundRect(offsetX - 6, offsetY - 6, boardW + 12, boardH + 12, 14);
+} else {
+ctx.rect(offsetX - 6, offsetY - 6, boardW + 12, boardH + 12);
+}
+ctx.fill();
+for (var y = 0; y < rows; y++) {
+for (var x = 0; x < cols; x++) {
+var px = offsetX + x * tileSize;
+var py = offsetY + y * tileSize;
+var cell = grid.at(y).at(x);
+if (cell === 0) {
+ctx.fillStyle = '#25293c';
+ctx.fillRect(px, py, tileSize + 0.5, tileSize + 0.5);
+ctx.fillStyle = '#2f344d';
+ctx.fillRect(px + 2, py + 2, tileSize - 4, tileSize - 6);
+} else if (cell === 1) {
+ctx.fillStyle = '#181a26';
+ctx.fillRect(px, py, tileSize + 0.5, tileSize + 0.5);
+ctx.fillStyle = '#26293a';
+ctx.beginPath();
+ctx.arc(px + tileSize / 2, py + tileSize / 2, Math.max(1.5, tileSize * 0.07), 0, Math.PI * 2);
+ctx.fill();
+} else if (cell === 2) {
+ctx.fillStyle = getPrimaryPaintColor(x, y, animTime);
+ctx.fillRect(px, py, tileSize + 0.6, tileSize + 0.6);
+if (saveData.equipped === 'aurora') {
+var shimmer = Math.sin(x * 0.8 - y * 0.6 + animTime * 4) * 0.5 + 0.5;
+ctx.fillStyle = 'rgba(255, 255, 255, ' + (shimmer * 0.22) + ')';
+ctx.fillRect(px, py, tileSize + 0.6, tileSize + 0.6);
+}
+}
+if (coinsMap.at(y).at(x)) {
+var cx = px + tileSize / 2;
+var cy = py + tileSize / 2 + Math.sin(animTime * 5 + x + y) * 2;
+var r = tileSize * 0.24;
+ctx.fillStyle = '#fcc419';
+ctx.beginPath();
+ctx.arc(cx, cy, r, 0, Math.PI * 2);
+ctx.fill();
+ctx.strokeStyle = '#fff3bf';
+ctx.lineWidth = 1.5;
+ctx.stroke();
+}
+}
+}
+sparkles.forEach(function (s) {
+var sx = offsetX + s.x * tileSize;
+var sy = offsetY + s.y * tileSize;
+ctx.save();
+ctx.globalAlpha = Math.max(0, s.life);
+ctx.fillStyle = '#ffffff';
+ctx.beginPath();
+ctx.arc(sx, sy, s.size, 0, Math.PI * 2);
+ctx.fill();
+ctx.restore();
+});
+particles.forEach(function (p) {
+var px = offsetX + p.x * tileSize;
+var py = offsetY + p.y * tileSize;
+ctx.save();
+ctx.globalAlpha = Math.max(0, p.life);
+ctx.fillStyle = p.color;
+ctx.beginPath();
+ctx.arc(px, py, tileSize * 0.1, 0, Math.PI * 2);
+ctx.fill();
+ctx.restore();
+});
+var plX = offsetX + (player.x + 0.5) * tileSize;
+var plY = offsetY + (player.y + 0.5) * tileSize;
+var plR = tileSize * 0.36;
+ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+ctx.beginPath();
+ctx.arc(plX, plY + 3, plR, 0, Math.PI * 2);
+ctx.fill();
+ctx.fillStyle = '#ffffff';
+ctx.beginPath();
+ctx.arc(plX, plY, plR, 0, Math.PI * 2);
+ctx.fill();
+ctx.lineWidth = 2.5;
+ctx.strokeStyle = '#181a26';
+ctx.stroke();
+var lookX = player.dirX * (plR * 0.22);
+var lookY = player.dirY * (plR * 0.22);
+ctx.fillStyle = '#181a26';
+ctx.beginPath();
+ctx.arc(plX - plR * 0.28 + lookX, plY - plR * 0.08 + lookY, plR * 0.14, 0, Math.PI * 2);
+ctx.arc(plX + plR * 0.28 + lookX, plY - plR * 0.08 + lookY, plR * 0.14, 0, Math.PI * 2);
+ctx.fill();
+}
+function loop(now) {
+var dt = Math.min(0.05, (now - lastTime) / 1000);
+lastTime = now;
+update(dt);
+draw();
+requestAnimationFrame(loop);
+}
+generateEasyMaze(saveData.stage);
+requestAnimationFrame(loop);<html xmlns="http://www.w3.org/1999/xhtml"></html>

@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Touch Football-반응속도</title>
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;touch-action:none;font-family:Arial,sans-serif;background:#071b16;color:#fff}
+#game{position:relative;width:100%;height:100%;max-width:600px;margin:auto;overflow:hidden;background:#14783d}
+canvas{width:100%;height:100%;display:block;touch-action:none}
+.hidden{display:none!important}
+#hud{position:absolute;top:0;left:0;width:100%;display:flex;gap:7px;justify-content:space-between;padding:10px;font-weight:bold;font-size:14px;pointer-events:none}
+.hudbox{background:#06271dcc;padding:8px 10px;border-radius:12px;border:1px solid #ffffff40}
+#shoot{position:absolute;right:17px;bottom:24px;width:90px;height:90px;border:4px solid white;border-radius:50%;background:#ffca28;color:#172316;font-size:22px;font-weight:900;box-shadow:0 5px #a87310}
+#shoot small{display:block;font-size:11px}
+ .actionBtn{position:absolute;bottom:28px;left:16px;min-width:74px;height:62px;border:2px solid #fff;border-radius:16px;background:#174fbd;color:#fff;font-weight:900;font-size:15px;box-shadow:0 4px #0a2c70}
+ #pass{left:98px;background:#087d58;box-shadow:0 4px #034b34}
+ #sprint.active{background:#ff9d21;box-shadow:0 4px #a45a00}
+ #chargeMeter{position:absolute;right:17px;bottom:122px;width:90px;height:9px;border-radius:9px;background:#ffffff55;overflow:hidden}
+ #chargeFill{height:100%;width:0;background:#ffca28}
+ #staminaWrap{position:absolute;left:10px;top:60px;width:112px;height:8px;border:1px solid #fff8;border-radius:8px;background:#0006;overflow:hidden}
+ #staminaFill{height:100%;width:100%;background:#7cff6b}
+#menuButtons{position:absolute;top:62px;right:10px;display:flex;gap:6px}
+.smallbtn{border:1px solid #ffffff80;background:#073521dd;color:#fff;padding:8px 10px;border-radius:18px;font-weight:bold}
+.overlay{position:absolute;inset:0;background:#041a15eF;display:flex;align-items:center;justify-content:center;padding:18px;text-align:center}
+.panel{width:100%;max-width:400px;max-height:94%;overflow:auto;background:#123c2a;border:1px solid #ffffff35;border-radius:20px;padding:22px}
+h1{font-size:34px;line-height:1.05;margin:8px 0 14px}
+h1 span,.gold{color:#ffca28}
+.reaction-title{font-size:clamp(30px,8vw,44px);font-weight:1000;letter-spacing:1px;color:#ffca28;text-shadow:0 0 18px #ffca2870,0 4px #0008;margin:8px 0 10px}
+.reaction-tag{display:inline-block;background:#ffca28;color:#13251b;padding:6px 12px;border-radius:999px;font-weight:900;letter-spacing:2px;font-size:12px;margin-bottom:8px}
+p{line-height:1.65;color:#d7eee1}
+.main{width:100%;padding:14px;border:0;border-radius:14px;background:#ffca28;color:#172316;font-size:19px;font-weight:900;margin-top:8px}
+.secondary{width:100%;padding:12px;border:1px solid #ffffff55;border-radius:12px;background:#ffffff12;color:white;font-weight:bold;margin-top:8px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card{background:#ffffff10;border:1px solid #ffffff25;border-radius:14px;padding:12px;margin:9px 0;text-align:left}
+.card button{background:#ffca28;color:#172316;border:0;border-radius:10px;padding:9px 12px;font-weight:bold;white-space:nowrap}
+.card button:disabled{background:#52675b;color:#d3ded7}
+select{font-size:16px}
+#toast{position:absolute;top:24%;left:5%;width:90%;font-size:26px;font-weight:900;text-shadow:0 3px 5px #000;pointer-events:none;opacity:0}
+#missionHint{position:absolute;top:112px;left:10px;right:10px;text-align:center;background:#04291dcc;border:1px solid #ffffff35;border-radius:12px;padding:8px;font-size:13px;pointer-events:none}
+#missionHint b{color:#ffdf57}
+</style>
+</head>
+<body>
+<div id="game">
+<canvas id="field"></canvas>
+<div id="hud" class="hidden">
+ <div class="hudbox">⚽ <span id="score">0</span>골</div>
+ <div class="hudbox">⏱ <span id="time">60</span>초</div>
+ <div class="hudbox">💎 <span id="diamonds">0</span></div>
+</div>
+<div id="menuButtons" class="hidden"><button class="smallbtn" id="missionBtn">🎯 미션</button><button class="smallbtn" id="shopBtn">⭐ 영입</button></div>
+<div id="missionHint" class="hidden"></div>
+<div id="toast"></div>
+<button id="shoot" class="hidden">슛!<small>짧게/길게</small></button>
+ <button id="sprint" class="actionBtn hidden">⚡ 질주</button>
+ <button id="pass" class="actionBtn hidden">↗ 패스</button>
+ <div id="chargeMeter" class="hidden"><div id="chargeFill"></div></div>
+ <div id="staminaWrap" class="hidden"><div id="staminaFill"></div></div>
+
+<div id="start" class="overlay"><div class="panel">
+ <div style="font-size:48px">⚽🏟️</div><div class="reaction-tag">REACTION SPEED CHALLENGE</div><h1>TOUCH<br>FOOTBALL</h1><div class="reaction-title">⚡ 반응속도 ⚡</div>
+ <p><b>순간 판단, 빠른 움직임!</b><br>트레이닝에서 반응속도를 단련하고, 월드컵에서 국가대표로 우승에 도전하자!<br>미션을 깨고 다이아몬드를 모아 스타 선수를 영입하자.</p>
+ <div class="row"><b>💎 누적 다이아</b><b class="gold" id="startDiamonds">0</b></div><p style="font-size:12px;margin:4px 0 0">경기마다 획득한 다이아는 계속 저장돼!</p>
+ <button class="main" id="startBtn">⚡ 트레이닝 시작</button>
+ <button class="secondary" id="worldCupBtn">🏆 2026 월드컵 모드</button>
+ <button class="secondary" id="careerBtn">📜 커리어</button>
+ <button class="secondary" id="startShop">⭐ 선수 영입소</button>
+ <p style="font-size:12px">파란 선수·민트색 동료를 드래그해 이동<br>패스하면 조작 선수도 동료로 바뀌어! 슛 버튼을 길게 눌러 차지 슛!<br>파란 선수의 현재 위치가 미션 슛 위치야.</p>
+ </div></div>
+
+<div id="missionPanel" class="overlay hidden"><div class="panel">
+ <h2>🎯 오늘의 미션</h2><p>미션 위치에서 슛을 쏴 골을 넣으면 보상을 받아!</p>
+ <div class="card"><b>💎 위치 미션</b><p id="missionText"></p><div class="row"><span id="missionProgress"></span><b class="gold">보상 💎 <span id="missionRewardText">5</span></b></div></div>
+ <div class="card"><b>⚽ 득점 보너스</b><p>한 경기에서 3골을 넣으면 💎 3개<br>한 경기에서 5골을 넣으면 💎 5개</p></div>
+ <button class="main" id="closeMission">계속하기</button>
+ </div></div>
+
+<div id="shop" class="overlay hidden"><div class="panel">
+ <div class="row"><h2>⭐ 선수 영입소</h2><b class="gold">💎 <span id="shopDiamonds">0</span></b></div>
+ <p>영입하면 메인 화면으로 돌아가고, 영입한 선수가 바로 플레이어로 선택돼. 다시 경기 시작을 눌러 사용해!</p>
+ <div id="players"></div>
+ <button class="secondary" id="closeShop">닫기</button>
+ </div></div>
+
+<div id="over" class="overlay hidden"><div class="panel">
+ <div style="font-size:48px">🏆</div><h1>경기 종료!</h1><p>이번 경기 득점</p><div class="gold" style="font-size:48px;font-weight:900" id="finalScore">0</div><p id="earned"></p>
+ <button class="main" id="again">다시하기</button><button class="secondary" id="overShop">선수 영입소</button><button class="secondary" id="exitBtn">나가기 · 메인 화면</button>
+ </div></div>
+<div id="countrySelect" class="overlay hidden"><div class="panel">
+ <h2>🏆 2026 북중미 월드컵</h2><p>국가를 선택해 실제 2026 월드컵 조 편성으로 도전해. 조별리그 3경기 후 32강부터 결승까지 진행돼. 실제 12개 조 편성을 사용해.</p>
+ <select id="countryPicker" style="width:100%;padding:12px;border-radius:10px;margin:8px 0;background:#fff;color:#111"></select>
+ <div id="countryGroupInfo" class="card"></div><button class="main" id="beginWC">국가 선택 후 월드컵 시작</button><button class="secondary" id="cancelWC">메인 화면</button>
+ </div></div>
+<div id="wcPanel" class="overlay hidden"><div class="panel"><h2 id="wcTitle">월드컵</h2><p id="wcSummary"></p><div id="wcDetails" class="card"></div><button class="main" id="wcContinue">다음 경기</button><button class="secondary" id="wcHome">메인 화면</button></div></div>
+<div id="careerPanel" class="overlay hidden"><div class="panel"><h2>📜 커리어</h2><p>월드컵 우승 기록과 커리어 트로피</p><div id="careerTrophies" class="card"></div><button class="main" id="careerClose">메인 화면</button></div></div>
+</div>
+<script>
+const $=id=>document.getElementById(id),canvas=$("field"),ctx=canvas.getContext("2d"),game=$("game");
+let W=0,H=0,S=1,playing=false,score=0,time=30,last=0,drag=false,offX=0,offY=0,toastTime=0,earnedThisGame=0;
+let stamina=100,sprinting=false,chargeStart=0,chargeLevel=0,passCooldown=0,passFlight=0,combo=0,comboTimer=0,teammate={x:0,y:0,r:16*S},control="player",possession="player",dragTarget=null;
+let diamonds=Number(localStorage.getItem("tfDiamonds")||0);
+let owned=JSON.parse(localStorage.getItem("tfOwned")||'["rookie"]');
+let active=localStorage.getItem("tfActive")||"rookie";
+const roster=[
+ {id:"rookie",name:"루키",cost:0,emoji:"🧑‍⚽",power:1,desc:"기본 선수"},
+ {id:"son",name:"손흥민",cost:100,emoji:"🇰🇷",power:1.35,desc:"빠른 침투와 더 빠른 슛"},
+ {id:"messi",name:"리오넬 메시",cost:250,emoji:"🇦🇷",power:1.65,desc:"정교한 드리블과 매우 빠른 슛"},
+ {id:"ronaldo",name:"크리스티아누 호날두",cost:300,emoji:"🇵🇹",power:1.85,desc:"최강의 슈팅 파워와 빠른 공"},
+ {id:"mbappe",name:"킬리안 음바페",cost:360,emoji:"🇫🇷",power:1.92,desc:"폭발적인 스피드와 슛"},
+ {id:"haaland",name:"엘링 홀란",cost:390,emoji:"🇳🇴",power:1.98,desc:"강력한 결정력"},
+ {id:"debruyne",name:"케빈 더브라위너",cost:340,emoji:"🇧🇪",power:1.88,desc:"정확하고 빠른 킥"},
+ {id:"vinicius",name:"비니시우스 주니오르",cost:320,emoji:"🇧🇷",power:1.82,desc:"민첩한 드리블"},
+ {id:"bellingham",name:"주드 벨링엄",cost:330,emoji:"🏴",power:1.84,desc:"공수 밸런스"},
+ {id:"salah",name:"모하메드 살라",cost:310,emoji:"🇪🇬",power:1.80,desc:"빠른 왼발 슛"},
+ {id:"kane",name:"해리 케인",cost:290,emoji:"🏴",power:1.76,desc:"정확한 마무리"},
+ {id:"neymar",name:"네이마르",cost:280,emoji:"🇧🇷",power:1.74,desc:"테크니컬 플레이"},
+ {id:"modric",name:"루카 모드리치",cost:270,emoji:"🇭🇷",power:1.70,desc:"패스와 경기 조율"},
+ {id:"vinijr",name:"라민 야말",cost:260,emoji:"🇪🇸",power:1.68,desc:"젊은 에이스"},
+ {id:"son2",name:"김민재",cost:240,emoji:"🇰🇷",power:1.55,desc:"강한 수비와 빠른 전개"},
+ {id:"alisson",name:"알리송",cost:250,emoji:"🇧🇷",power:1.58,desc:"골키퍼 출신의 안정감"},
+ {id:"griezmann",name:"앙투안 그리즈만",cost:275,emoji:"🇫🇷",power:1.72,desc:"영리한 움직임"},
+ {id:"foden",name:"필 포든",cost:285,emoji:"🏴",power:1.73,desc:"빠른 연계와 슛"},
+ {id:"kvaratskhelia",name:"흐비차 크바라츠헬리아",cost:265,emoji:"🇬🇪",power:1.69,desc:"날카로운 돌파"},
+ {id:"james",name:"제임스 로드리게스",cost:220,emoji:"🇨🇴",power:1.54,desc:"왼발 킥과 창의적인 패스"},
+ {id:"rodrigo",name:"로드리고",cost:275,emoji:"🇧🇷",power:1.70,desc:"빠른 방향 전환"},
+ {id:"julian",name:"훌리안 알바레스",cost:285,emoji:"🇦🇷",power:1.73,desc:"활발한 압박과 마무리"},
+ {id:"lautaro",name:"라우타로 마르티네스",cost:300,emoji:"🇦🇷",power:1.78,desc:"골문 앞의 강력한 결정력"},
+ {id:"osimhen",name:"빅터 오시멘",cost:295,emoji:"🇳🇬",power:1.77,desc:"공중볼과 돌파"},
+ {id:"sonheungmin",name:"황희찬",cost:190,emoji:"🇰🇷",power:1.48,desc:"저돌적인 침투"},
+ {id:"lee",name:"이강인",cost:230,emoji:"🇰🇷",power:1.57,desc:"정교한 왼발과 볼 컨트롤"},
+ {id:"gavi",name:"가비",cost:220,emoji:"🇪🇸",power:1.53,desc:"끈질긴 압박과 활동량"},
+ {id:"pedri",name:"페드리",cost:275,emoji:"🇪🇸",power:1.68,desc:"부드러운 볼 배급"},
+ {id:"rodri",name:"로드리",cost:310,emoji:"🇪🇸",power:1.76,desc:"중원 장악과 안정적인 킥"},
+ {id:"bruno",name:"브루노 페르난데스",cost:285,emoji:"🇵🇹",power:1.71,desc:"날카로운 중거리 슛"},
+ {id:"bernardo",name:"베르나르두 실바",cost:275,emoji:"🇵🇹",power:1.67,desc:"좁은 공간의 기술"},
+ {id:"leao",name:"하파엘 레앙",cost:290,emoji:"🇵🇹",power:1.75,desc:"폭발적인 측면 돌파"},
+ {id:"musiala",name:"자말 무시알라",cost:285,emoji:"🇩🇪",power:1.72,desc:"민첩한 드리블"},
+ {id:"wirtz",name:"플로리안 비르츠",cost:280,emoji:"🇩🇪",power:1.70,desc:"창의적인 공격 전개"},
+ {id:"kimmich",name:"요주아 키미히",cost:260,emoji:"🇩🇪",power:1.64,desc:"정확한 패스와 킥"},
+ {id:"saka",name:"부카요 사카",cost:290,emoji:"🏴",power:1.74,desc:"빠른 측면 공격"},
+ {id:"rice",name:"데클런 라이스",cost:270,emoji:"🏴",power:1.66,desc:"중원 장악과 강한 킥"},
+ {id:"vanDijk",name:"버질 반다이크",cost:300,emoji:"🇳🇱",power:1.70,desc:"강력한 수비와 긴 패스"},
+ {id:"gakpo",name:"코디 각포",cost:260,emoji:"🇳🇱",power:1.64,desc:"유연한 공격 전개"},
+ {id:"courtois",name:"티보 쿠르투아",cost:320,emoji:"🇧🇪",power:1.73,desc:"골문을 지키는 거대한 존재감"},
+ {id:"ederson",name:"에데르송",cost:285,emoji:"🇧🇷",power:1.68,desc:"정확한 킥과 빠른 전개"},
+ {id:"terstegen",name:"마르크안드레 테어슈테겐",cost:280,emoji:"🇩🇪",power:1.67,desc:"반사 신경과 안정감"},
+ {id:"ramos",name:"세르히오 라모스",cost:260,emoji:"🇪🇸",power:1.62,desc:"강한 수비와 리더십"},
+ {id:"marquinhos",name:"마르키뉴스",cost:250,emoji:"🇧🇷",power:1.60,desc:"빠른 커버와 안정적인 전개"},
+ {id:"hakimi",name:"아슈라프 하키미",cost:285,emoji:"🇲🇦",power:1.70,desc:"스피드와 공격 가담"},
+ {id:"mane",name:"사디오 마네",cost:255,emoji:"🇸🇳",power:1.65,desc:"민첩한 침투"},
+ {id:"drogba",name:"디디에 드로그바",cost:275,emoji:"🇨🇮",power:1.72,desc:"강력한 피지컬과 슛"},
+ {id:"ronaldinho",name:"호나우지뉴",cost:350,emoji:"🇧🇷",power:1.88,desc:"마법 같은 기술과 슛"},
+ {id:"pele",name:"펠레",cost:450,emoji:"🇧🇷",power:2.05,desc:"전설적인 득점력"},
+ {id:"maradona",name:"디에고 마라도나",cost:430,emoji:"🇦🇷",power:2.02,desc:"전설적인 드리블과 킥"},
+ {id:"zidane",name:"지네딘 지단",cost:400,emoji:"🇫🇷",power:1.98,desc:"우아한 볼 컨트롤"},
+ {id:"beckham",name:"데이비드 베컴",cost:360,emoji:"🏴",power:1.90,desc:"정교한 킥과 강한 슛"},
+ {id:"ronaldinho2",name:"호나우두",cost:420,emoji:"🇧🇷",power:2.00,desc:"폭발적인 돌파와 마무리"}
+];
+let player={x:0,y:0,r:17},ball={x:0,y:0,vx:0,vy:0,r:9,flying:false},keeper={x:0,y:0,r:20,vx:145};
+let defender={x:0,y:0,r:18,vx:95},defender2={x:0,y:0,r:18,vx:95};
+let missionDone=false,missionCount=0,goalMilestones={3:false,5:false};
+let missionIndex=1, missionTarget={x:.22,y:.52,label:"왼쪽 측면"}, missionShotQualified=false, missionReward=5;
+const missionSpots=[{x:.22,y:.52,label:"왼쪽 측면"},{x:.78,y:.52,label:"오른쪽 측면"},{x:.50,y:.38,label:"중앙 먼 거리"},{x:.28,y:.68,label:"왼쪽 낮은 위치"},{x:.72,y:.68,label:"오른쪽 낮은 위치"},{x:.39,y:.44,label:"왼쪽 중앙 압박 구역"},{x:.61,y:.44,label:"오른쪽 중앙 압박 구역"}];
+function nextMission(){missionIndex++;missionTarget=missionSpots[(missionIndex-1)%missionSpots.length];missionReward=5+Math.floor((missionIndex-1)/missionSpots.length)*2;missionDone=false;missionShotQualified=false;updateHint();}
+function save(){localStorage.setItem("tfDiamonds",diamonds);localStorage.setItem("tfOwned",JSON.stringify(owned));localStorage.setItem("tfActive",active)}
+function refreshMoney(){$("diamonds").textContent=diamonds;$("startDiamonds").textContent=diamonds;$("shopDiamonds").textContent=diamonds}
+function resize(){let r=game.getBoundingClientRect();W=r.width;H=r.height;let d=Math.min(devicePixelRatio||1,2);canvas.width=W*d;canvas.height=H*d;ctx.setTransform(d,0,0,d,0,0);S=W/400;player.r=17*S;ball.r=9*S;keeper.r=20*S;if(!playing)resetPositions()}
+function wcDifficulty(){
+ // Training stays unchanged; World Cup pressure rises gently each round.
+ return mode==="wc" ? 1.28+Math.max(0,wcState.stage)*0.20 : 1;
+}
+function resetPositions(){player.x=W/2;player.y=H*.72;teammate.x=W*.28;teammate.y=H*.58;control="player";possession="player";ball.x=player.x;ball.y=player.y-30*S;ball.vx=ball.vy=0;ball.flying=false;keeper.x=W/2;keeper.y=H*.19;keeper.vx=145*S*wcDifficulty();defender.x=W*.38;defender.y=H*.43;defender.vx=95*S*wcDifficulty();defender2.x=W*.62;defender2.y=H*.34;defender2.vx=105*S*wcDifficulty()}
+window.addEventListener("resize",resize);
+function draw(){ctx.fillStyle="#168244";ctx.fillRect(0,0,W,H);for(let i=0;i<10;i++){if(i%2===0){ctx.fillStyle="#ffffff09";ctx.fillRect(0,i*H/10,W,H/10)}}let m=20*S,gy=m+35*S,gw=W*.48,gx=(W-gw)/2;ctx.strokeStyle="#ffffffbb";ctx.lineWidth=2*S;ctx.strokeRect(m,gy,W-2*m,H-2*m-35*S);ctx.fillStyle="#ffffff20";ctx.fillRect(gx,gy-10*S,gw,35*S);ctx.strokeRect(gx,gy-12*S,gw,30*S);ctx.strokeRect(W*.19,gy,W*.62,H*.21);ctx.strokeRect(W*.33,gy,W*.34,H*.1);ctx.beginPath();ctx.arc(W/2,H*.51,45*S,0,Math.PI*2);ctx.stroke();ctx.fillStyle="#ffffffaa";ctx.font=`${12*S}px Arial`;ctx.textAlign="center";ctx.fillText("DRAG TO MOVE",W/2,H-15*S);
+ if(playing&&!missionDone){const tx=W*missionTarget.x,ty=H*missionTarget.y;ctx.save();ctx.strokeStyle="#ffe34d";ctx.fillStyle="#ffe34d20";ctx.lineWidth=3*S;ctx.setLineDash([6*S,4*S]);ctx.beginPath();ctx.arc(tx,ty,24*S,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.setLineDash([]);ctx.fillStyle="#ffe34d";ctx.font=`bold ${11*S}px Arial`;ctx.fillText("MISSION",tx,ty-31*S);ctx.restore();}
+ // keeper
+ ctx.fillStyle="#ff3838";ctx.beginPath();ctx.arc(keeper.x,keeper.y,keeper.r,0,Math.PI*2);ctx.fill();ctx.strokeStyle="white";ctx.stroke();ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(keeper.x,keeper.y-4*S,8*S,0,Math.PI*2);ctx.fill();
+ // two active defenders
+ [defender,defender2].forEach((d,i)=>{ctx.fillStyle=i?"#e85d25":"#ff8a24";ctx.beginPath();ctx.arc(d.x,d.y,d.r,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#fff";ctx.stroke();ctx.fillStyle="#fff";ctx.font=`bold ${11*S}px Arial`;ctx.fillText(i?"D2":"D1",d.x,d.y+4*S)});
+ // teammate
+ ctx.fillStyle="#27d8d0";ctx.beginPath();ctx.arc(teammate.x,teammate.y,teammate.r||16*S,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#fff";ctx.lineWidth=2*S;ctx.stroke();ctx.fillStyle="#083b3b";ctx.font=`bold ${11*S}px Arial`;ctx.fillText("2",teammate.x,teammate.y+4*S);
+ // player
+ ctx.fillStyle="#1769ff";ctx.beginPath();ctx.arc(player.x,player.y,player.r,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#fff";ctx.lineWidth=2*S;ctx.stroke();ctx.fillStyle="#fff";ctx.font=`bold ${12*S}px Arial`;ctx.fillText(roster.find(p=>p.id===active)?.name==="루키"?"10":"★",player.x,player.y+4*S);
+ // ball
+ ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(ball.x,ball.y,ball.r,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#222";ctx.stroke();ctx.fillStyle="#222";ctx.beginPath();ctx.arc(ball.x,ball.y,ball.r*.3,0,Math.PI*2);ctx.fill();
+}
+function msg(t){$("toast").textContent=t;$("toast").style.opacity=1;toastTime=1.2}
+function owner(){return possession==="teammate"?teammate:player}
+function resetBall(){let o=owner();ball.x=o.x;ball.y=o.y-20*S;ball.vx=ball.vy=0;ball.flying=false}
+function missionPosition(){let o=owner();return Math.abs(o.x-W*missionTarget.x)<W*.035&&Math.abs(o.y-H*missionTarget.y)<H*.035;}
+function updateHint(){let good=missionPosition();$("missionHint").innerHTML=missionDone?"🎯 미션 완료! 다음 미션으로 이동해":"🎯 미션 "+missionIndex+": <b>"+missionTarget.label+"</b>의 더 좁은 슛 존에서 슛해 골 넣기 · "+(good?"위치 확보!":"표시된 위치로 이동");}
+function update(dt){if(!playing)return;keeper.vx=Math.sign(keeper.vx||1)*145*S*wcDifficulty();defender.vx=Math.sign(defender.vx||1)*95*S*wcDifficulty();time-=dt;passCooldown=Math.max(0,passCooldown-dt);comboTimer-=dt;if(comboTimer<=0)combo=0;stamina=Math.min(100,stamina+(sprinting? -34:18)*dt);if(stamina<=0){stamina=0;sprinting=false;$("sprint").classList.remove("active")}$("staminaFill").style.width=stamina+"%";if(time<=0){time=0;endGame();return}$("time").textContent=Math.ceil(time);keeper.x+=keeper.vx*dt;if(keeper.x<W*.26||keeper.x>W*.74){keeper.vx*=-1;keeper.x=Math.max(W*.26,Math.min(W*.74,keeper.x))}
+ // Defenders actively press the ball carrier; the second defender covers the passing lane.
+ const carrier=owner(),dif=wcDifficulty(),defSpeed=(mode==="wc"?118:92)*S*dif;
+ const chase=(d,target,speed)=>{let dx=target.x-d.x,dy=target.y-d.y,len=Math.hypot(dx,dy)||1;d.x+=dx/len*speed*dt;d.y+=dy/len*speed*dt;d.x=Math.max(W*.22,Math.min(W*.78,d.x));d.y=Math.max(H*.25,Math.min(H*.66,d.y));};
+ chase(defender,ball.flying?{x:ball.x,y:ball.y}:carrier,defSpeed);
+ const coverTarget=possession==="player"?teammate:player;chase(defender2,ball.flying?{x:ball.x+ball.vx*.12,y:ball.y+ball.vy*.12}:coverTarget,defSpeed*.88);
+ if(passFlight>0){passFlight-=dt;ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;if(passFlight<=0){possession=possession==="player"?"teammate":"player";control=possession;ball.flying=false;resetBall();defender.vx=Math.abs(defender.vx)*-1;msg("패스 성공! 이제 동료를 움직여!");combo=Math.min(5,combo+1);comboTimer=4;}}else if(ball.flying){ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;ball.vx*=Math.pow(.995,dt*60);ball.vy*=Math.pow(.995,dt*60);
+ let d=Math.hypot(ball.x-keeper.x,ball.y-keeper.y);if(d<ball.r+keeper.r){msg("🧤 선방!");resetBall()}let dd=Math.hypot(ball.x-defender.x,ball.y-defender.y),dd2=Math.hypot(ball.x-defender2.x,ball.y-defender2.y);if(dd<ball.r+defender.r||dd2<ball.r+defender2.r){msg("🛡️ 수비수에게 차단당했어! 다시 공격해!");resetBall()}
+ if(ball.y<H*.19&&ball.x>W*.26&&ball.x<W*.74){score++;$("score").textContent=score;msg("⚽ GOAL!");onGoal();resetBall()}
+ if(ball.x<-20||ball.x>W+20||ball.y<-20||ball.y>H+20||(!ball.flying?false:Math.hypot(ball.vx,ball.vy)<30)){resetBall()}
+ }else{let o=owner();ball.x+=(o.x-ball.x)*Math.min(1,dt*12);ball.y+=(o.y-20*S-ball.y)*Math.min(1,dt*12)}
+ if(toastTime>0){toastTime-=dt;if(toastTime<=0)$("toast").style.opacity=0}updateHint()}
+function onGoal(){
+ earnedThisGame++;
+ if(mode!=="wc"&&!missionDone&&missionShotQualified){
+  missionDone=true;diamonds+=missionReward;earnedThisGame+=missionReward;msg("미션 성공! 💎 +"+missionReward);save();refreshMoney();
+  setTimeout(()=>{if(playing){nextMission();msg("새 미션 도착!");}},850);
+ }
+ missionShotQualified=false;
+ for(let n of [3,5])if(mode!=="wc"&&score>=n&&!goalMilestones[n]){goalMilestones[n]=true;let reward=n===3?3:5;diamonds+=reward;earnedThisGame+=reward;save();refreshMoney();msg(n+"골 달성! 💎 +"+reward)}
+}
+function shoot(){if(!playing||ball.flying)return;let o=owner();missionShotQualified=!missionDone&&missionPosition();let dx=W/2-ball.x,dy=H*.08-ball.y,len=Math.hypot(dx,dy)||1;let p=roster.find(x=>x.id===active)||roster[0],charge=Math.min(1,chargeLevel),speed=820*S*p.power*(1+charge*.75);ball.vx=dx/len*speed;ball.vy=dy/len*speed;ball.flying=true;chargeLevel=0;$("chargeFill").style.width="0%"}
+function passBall(){if(!playing||ball.flying||passCooldown>0)return;passCooldown=1.0;passFlight=.32;ball.flying=true;let target=possession==="player"?teammate:player;let dx=target.x-ball.x,dy=(target.y-12*S)-ball.y,len=Math.hypot(dx,dy)||1;ball.vx=dx/len*620*S;ball.vy=dy/len*620*S;msg("동료에게 패스!");}
+const wcGroups={
+ A:["멕시코","대한민국","남아프리카공화국","UEFA 플레이오프 D 승자"],B:["캐나다","스위스","카타르","UEFA 플레이오프 A 승자"],C:["브라질","모로코","스코틀랜드","아이티"],D:["미국","파라과이","호주","UEFA 플레이오프 C 승자"],E:["독일","에콰도르","코트디부아르","퀴라소"],F:["네덜란드","일본","튀니지","UEFA 플레이오프 B 승자"],G:["벨기에","이란","이집트","뉴질랜드"],H:["스페인","우루과이","사우디아라비아","카보베르데"],I:["프랑스","세네갈","노르웨이","대륙간 플레이오프 2 승자"],J:["아르헨티나","오스트리아","알제리","요르단"],K:["포르투갈","콜롬비아","우즈베키스탄","대륙간 플레이오프 1 승자"],L:["잉글랜드","크로아티아","파나마","가나"]};
+const wcState={country:"대한민국",group:"A",match:0,stage:0,opponents:[],points:0,gd:0,played:0,qualified:false,opponent:"",wins:0,losses:0,draws:0,groupResults:[],round:0,trophy:false};
+const stageNames=["32강","16강","8강","준결승","결승"];
+function groupOf(c){return Object.keys(wcGroups).find(g=>wcGroups[g].includes(c))||"A"}
+function fillCountries(){const sel=$("countryPicker");sel.innerHTML="";Object.values(wcGroups).flat().forEach(c=>{let o=document.createElement("option");o.value=c;o.textContent=c;sel.appendChild(o)});sel.value="대한민국";showGroupInfo();}
+function showGroupInfo(){const c=$("countryPicker").value,g=groupOf(c);$("countryGroupInfo").innerHTML="<b>조 "+g+" · "+c+"의 상대</b><br>"+wcGroups[g].filter(x=>x!==c).join(" · ");}
+function beginWorldCup(){wcState.country=$("countryPicker").value;wcState.group=groupOf(wcState.country);wcState.match=0;wcState.stage=0;wcState.points=0;wcState.gd=0;wcState.played=0;wcState.wins=0;wcState.losses=0;wcState.draws=0;wcState.groupResults=[];wcState.round=0;wcState.trophy=false;wcState.rewardFlags={semi:false,final:false,champion:false};wcState.opponents=wcGroups[wcState.group].filter(c=>c!==wcState.country);["countrySelect","careerPanel","wcPanel"].forEach(id=>$(id).classList.add("hidden"));playWCMatch();}
+function playWCMatch(){if(wcState.stage===0){if(wcState.match>=3){finishGroup();return}wcState.opponent=wcState.opponents[wcState.match];$("wcPanel").classList.add("hidden");mode="wc";startGame();msg("월드컵 조별리그 · "+wcState.country+" vs "+wcState.opponent);return;}if(wcState.stage>=1&&wcState.stage<=5){wcState.opponent=wcState.opponent||["상대국","강호","우승 후보","라이벌","결승 상대"][wcState.stage-1];mode="wc";$("wcPanel").classList.add("hidden");startGame();msg(stageNames[wcState.stage-1]+" · "+wcState.country+" vs "+wcState.opponent);}}
+function finishGroup(){let pts=wcState.points;let qualifies=pts>=4||(pts===3&&Math.random()>.45);if(!qualifies){wcState.stage=99;showWC("조별리그 탈락",wcState.country+"은(는) 승점 "+pts+"점으로 조별리그를 마쳤어.","월드컵 종료");return;}wcState.stage=1;wcState.round=0;wcState.opponent="32강 상대";showWC("조별리그 통과!",wcState.country+"이(가) 32강에 진출했어. 이제 토너먼트는 한 경기라도 지면 탈락이야.","32강 시작");}
+function showWC(title,summary,button){playing=false;["hud","shoot","menuButtons","missionHint","sprint","pass","chargeMeter","staminaWrap"].forEach(id=>$(id).classList.add("hidden"));$("wcTitle").textContent=title;$("wcSummary").textContent=summary;$("wcDetails").innerHTML="<b>국가: "+wcState.country+"</b><br>조별리그: "+wcState.played+"경기 · 승점 "+wcState.points+"<br>득점 "+wcState.gd+"<br>진행: "+(wcState.stage===0?"조별리그":stageNames[wcState.stage-1]||"종료");$("wcContinue").textContent=button;$("wcPanel").classList.remove("hidden");}
+function awardWCPrize(key,amount,label){if(wcState.rewardFlags[key])return;wcState.rewardFlags[key]=true;diamonds+=amount;save();refreshMoney();msg(label+" 💎 +"+amount);}
+function finishWCMatch(){
+ let us=score;
+ // Opponent scoring climbs from the group stage toward the final.
+ const opponentGoalsByStage=[[1,3],[2,4],[2,5],[3,5],[3,6],[4,7]];
+ const range=opponentGoalsByStage[Math.max(0,Math.min(5,wcState.stage))];
+ let them=range[0]+Math.floor(Math.random()*(range[1]-range[0]+1));if(wcState.stage===0){wcState.played++;wcState.gd+=us-them;if(us>them){wcState.points+=3;wcState.wins++;}else if(us===them){wcState.points++;wcState.draws++;}else wcState.losses++;wcState.groupResults.push({opponent:wcState.opponent,us,them});wcState.match++;showWC("조별리그 결과",wcState.country+" "+us+" - "+them+" "+wcState.opponent,"다음 조별리그 경기");return;}if(us===them)them=us+1; if(us<them){showWC("토너먼트 탈락",wcState.country+" "+us+" - "+them+" "+wcState.opponent+"\n이번 대회는 여기서 마무리야.","커리어 확인");wcState.stage=99;return;}if(wcState.stage===5){wcState.trophy=true;awardWCPrize("champion",50,"월드컵 우승 보상");let cups=Number(localStorage.getItem("tfWCTrophies")||0)+1;localStorage.setItem("tfWCTrophies",cups);showWC("🏆 월드컵 우승!",wcState.country+"이(가) 2026 월드컵 챔피언이 됐어! 우승컵이 커리어에 기록됐어.","커리어 보기");wcState.stage=99;return;}wcState.stage++;if(wcState.stage===4)awardWCPrize("semi",10,"4강 진출 보상");if(wcState.stage===5)awardWCPrize("final",20,"결승 진출 보상");wcState.opponent=stageNames[wcState.stage-1]+" 상대";showWC(stageNames[wcState.stage-2]+" 통과!",wcState.country+"이(가) 다음 라운드에 진출했어.",stageNames[wcState.stage-1]+" 시작");}
+function continueWC(){if(wcState.stage===99){$("wcPanel").classList.add("hidden");$("start").classList.remove("hidden");return;}playWCMatch();}
+let mode="training";
+function startGame(){if(missionDone)nextMission();score=0;time=30;earnedThisGame=0;stamina=100;sprinting=false;chargeStart=0;chargeLevel=0;passCooldown=0;passFlight=0;combo=0;comboTimer=0;goalMilestones={3:false,5:false};$("score").textContent=0;$("time").textContent=30;resetPositions();playing=true;["start","over","missionPanel","shop"].forEach(id=>$(id).classList.add("hidden"));$("hud").classList.remove("hidden");$("shoot").classList.remove("hidden");$("sprint").classList.remove("hidden");$("pass").classList.remove("hidden");$("chargeMeter").classList.remove("hidden");$("staminaWrap").classList.remove("hidden");$("menuButtons").classList.remove("hidden");$("missionHint").classList.remove("hidden");last=performance.now();requestAnimationFrame(loop)}
+function endGame(){playing=false;if(mode==="wc"){finishWCMatch();return}$("hud").classList.add("hidden");$("shoot").classList.add("hidden");$("menuButtons").classList.add("hidden");$("missionHint").classList.add("hidden");$("finalScore").textContent=score;$("earned").textContent="이번 경기 보상: 💎 "+earnedThisGame+"개";$("over").classList.remove("hidden")}
+function loop(t){if(!playing)return;let dt=Math.min((t-last)/1000,.04);last=t;update(dt);draw();if(playing)requestAnimationFrame(loop)}
+function pos(e){let r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+canvas.addEventListener("pointerdown",e=>{if(!playing)return;let p=pos(e);let dp=Math.hypot(p.x-player.x,p.y-player.y),dtm=Math.hypot(p.x-teammate.x,p.y-teammate.y);if(Math.min(dp,dtm)<Math.max(player.r,teammate.r)*3){drag=true;dragTarget=dp<dtm?"player":"teammate";control=dragTarget;let q=dragTarget==="player"?player:teammate;offX=p.x-q.x;offY=p.y-q.y;canvas.setPointerCapture(e.pointerId)}else move(p.x,p.y)});
+canvas.addEventListener("pointermove",e=>{if(drag&&playing){let p=pos(e);move(p.x-offX,p.y-offY)}});
+canvas.addEventListener("pointerup",()=>drag=false);canvas.addEventListener("pointercancel",()=>drag=false);
+function move(x,y){let q=control==="teammate"?teammate:player;let dx=x-q.x,dy=y-q.y,dist=Math.hypot(dx,dy)||1,limit=(sprinting&&stamina>0?42:25)*S;if(dist>limit){x=q.x+dx/dist*limit;y=q.y+dy/dist*limit;}q.x=Math.max(22*S,Math.min(W-22*S,x));q.y=Math.max(H*.30,Math.min(H-25*S,y));if(!ball.flying&&possession===control)resetBall()}
+$("shoot").addEventListener("pointerdown",e=>{e.preventDefault();if(!playing)return;chargeStart=performance.now();chargeLevel=0;});
+$("shoot").addEventListener("pointerup",e=>{e.preventDefault();if(!chargeStart)return;chargeLevel=Math.min(1,(performance.now()-chargeStart)/850);shoot();chargeStart=0;});
+$("shoot").addEventListener("pointercancel",()=>{chargeStart=0;chargeLevel=0});
+$("sprint").addEventListener("pointerdown",e=>{e.preventDefault();sprinting=true;$("sprint").classList.add("active")});
+["pointerup","pointercancel","pointerleave"].forEach(ev=>$("sprint").addEventListener(ev,()=>{sprinting=false;$("sprint").classList.remove("active")}));
+$("pass").addEventListener("pointerdown",e=>{e.preventDefault();passBall()});
+function openMissions(){updateHint();$("missionText").textContent="선수를 "+missionTarget.label+"의 작아진 표시 존(정확도 3.5%)으로 이동하고, 수비수와 골키퍼를 피해 그 위치에서 슛해 골을 넣어. 성공할 때마다 새 위치 미션이 계속 생성돼!";$("missionRewardText").textContent=missionReward;$("missionProgress").textContent=missionDone?"완료 ✓":"진행: "+(missionPosition()?"슛할 준비 완료":"표시된 존에 정확히 이동");$("missionPanel").classList.remove("hidden")}
+function renderShop(){refreshMoney();$("players").innerHTML="";roster.forEach(p=>{let has=owned.includes(p.id),isActive=active===p.id;let el=document.createElement("div");el.className="card";el.innerHTML=`<div class="row"><div><b>${p.emoji} ${p.name}</b><div style="font-size:12px;color:#c6dfd0;margin-top:4px">${p.desc}</div><div style="font-size:12px;margin-top:5px">슛 파워 ×${p.power.toFixed(2)}</div></div><button>${isActive?"사용 중":has?"선택":p.cost+" 💎 영입"}</button></div>`;let b=el.querySelector("button");b.disabled=isActive||(!has&&diamonds<p.cost);b.onclick=()=>{
+ if(has){active=p.id;save();renderShop();draw();return}
+ diamonds-=p.cost;owned.push(p.id);active=p.id;save();
+ // 영입 직후 메인 화면으로 돌아가고, 영입한 선수를 활성 선수로 사용
+ playing=false;
+ ["shop","over","missionPanel"].forEach(id=>$(id).classList.add("hidden"));
+ ["hud","shoot","menuButtons","missionHint","sprint","pass","chargeMeter","staminaWrap"].forEach(id=>$(id).classList.add("hidden"));
+ $("start").classList.remove("hidden");
+ refreshMoney();draw();
+};$("players").appendChild(el)})}
+function openShop(){renderShop();$("shop").classList.remove("hidden")}
+$("startBtn").onclick=()=>{mode="training";startGame()};$("worldCupBtn").onclick=()=>{$("start").classList.add("hidden");$("countrySelect").classList.remove("hidden")};$("countryPicker").onchange=showGroupInfo;$("beginWC").onclick=beginWorldCup;$("cancelWC").onclick=()=>{$("countrySelect").classList.add("hidden");$("start").classList.remove("hidden")};$("wcContinue").onclick=continueWC;$("wcHome").onclick=()=>{$("wcPanel").classList.add("hidden");$("start").classList.remove("hidden")};$("careerBtn").onclick=()=>{$("careerTrophies").textContent="🏆 월드컵 우승컵: "+(localStorage.getItem("tfWCTrophies")||0)+"개";$("start").classList.add("hidden");$("careerPanel").classList.remove("hidden")};$("careerClose").onclick=()=>{$("careerPanel").classList.add("hidden");$("start").classList.remove("hidden")};$("startBtn").onclick=()=>{mode="training";startGame()};$("again").onclick=()=>{mode="training";startGame()};$("closeMission").onclick=()=>$("missionPanel").classList.add("hidden");$("missionBtn").onclick=openMissions;$("shopBtn").onclick=openShop;$("startShop").onclick=openShop;$("closeShop").onclick=()=>$("shop").classList.add("hidden");$("overShop").onclick=()=>{$("over").classList.add("hidden");openShop()};$("exitBtn").onclick=()=>{$("over").classList.add("hidden");["hud","shoot","menuButtons","missionHint","missionPanel","shop"].forEach(id=>$(id).classList.add("hidden"));$("start").classList.remove("hidden");playing=false;refreshMoney();draw()};
+missionTarget=missionSpots[0];missionIndex=1;refreshMoney();fillCountries();resize();draw();updateHint();
+</script>
+</body>
+</html>
